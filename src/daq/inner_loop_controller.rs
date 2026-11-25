@@ -34,15 +34,15 @@ use crate::utility::get_f32_values_from_u8_array;
 pub struct InnerLoopController {
     // Cyclic redundancy check (CRC) calculator for the inner-loop controller
     // (ILC) communication.
-    _crc: Crc<u16>,
+    crc: Crc<u16>,
     // Frames to get the force and status from ILC for all actuators.
-    _frames_get_force_and_status: [[u8; 4]; NUM_ACTUATOR],
+    frames_get_force_and_status: [[u8; 4]; NUM_ACTUATOR],
     // Frames to get the temperature monitor sensor data from ILC.
-    _frames_temperature: [[u8; 4]; 4],
+    frames_temperature: [[u8; 4]; 4],
     // Frames to get the displacement monitor sensor data from ILC.
-    _frame_displacement: [u8; 4],
+    frame_displacement: [u8; 4],
     // Frames to get the inclinometer monitor sensor data from ILC.
-    _frame_inclinometer: [u8; 4],
+    frame_inclinometer: [u8; 4],
     // Communication counter 0-15 with the ILC.
     pub communication_counter: u8,
 }
@@ -86,13 +86,12 @@ impl InnerLoopController {
         );
 
         Self {
-            _crc: CRC_ALGORITHM,
+            crc: CRC_ALGORITHM,
 
-            _frames_get_force_and_status: frames_get_force_and_status,
-            _frames_temperature: frames_temperature,
-            _frame_displacement: frame_displacement,
-            _frame_inclinometer: frame_inclinometer,
-
+            frames_get_force_and_status,
+            frames_temperature,
+            frame_displacement,
+            frame_inclinometer,
             communication_counter: 0x0F,
         }
     }
@@ -184,7 +183,7 @@ impl InnerLoopController {
     /// the force and status of the ILC. Returns `None` if the address is out
     /// of bounds.
     pub fn get_frame_get_force_and_status(&self, address: usize) -> Option<&[u8; 4]> {
-        self._frames_get_force_and_status.get(address)
+        self.frames_get_force_and_status.get(address)
     }
 
     /// Get the precomputed frame to get the temperature monitor sensor data from
@@ -202,7 +201,7 @@ impl InnerLoopController {
     /// the temperature monitor sensor data of the ILC. Returns `None` if the address is out
     /// of bounds.
     pub fn get_frame_temperature(&self, address: usize) -> Option<&[u8; 4]> {
-        self._frames_temperature.get(address)
+        self.frames_temperature.get(address)
     }
 
     /// Get the precomputed frame to get the displacement data from the
@@ -212,7 +211,7 @@ impl InnerLoopController {
     /// A reference to the byte array representing the frame to get the
     /// displacement data of the ILC.
     pub fn get_frame_displacement(&self) -> &[u8; 4] {
-        &self._frame_displacement
+        &self.frame_displacement
     }
 
     /// Get the precomputed frame to get the inclinometer data from the
@@ -222,7 +221,7 @@ impl InnerLoopController {
     /// A reference to the byte array representing the frame to get the
     /// inclinometer data of the ILC.
     pub fn get_frame_inclinometer(&self) -> &[u8; 4] {
-        &self._frame_inclinometer
+        &self.frame_inclinometer
     }
 
     /// Create a frame to get the mode of the inner-loop controller (ILC).
@@ -250,7 +249,7 @@ impl InnerLoopController {
         frame[1] = CODE_ILC_MODE;
         frame[2..4].copy_from_slice(&Self::get_mode_value(mode).to_be_bytes());
 
-        Self::calculate_crc_and_update_frame(&self._crc, &mut frame);
+        Self::calculate_crc_and_update_frame(&self.crc, &mut frame);
 
         frame
     }
@@ -324,7 +323,7 @@ impl InnerLoopController {
             .enumerate()
             .for_each(|(index, step)| frame[index + 3] = *step as u8);
 
-        Self::calculate_crc_and_update_frame(&self._crc, &mut frame);
+        Self::calculate_crc_and_update_frame(&self.crc, &mut frame);
 
         frame
     }
@@ -367,7 +366,7 @@ impl InnerLoopController {
         frame[0] = Self::to_one_based_address(address);
         frame[1] = code;
 
-        Self::calculate_crc_and_update_frame(&self._crc, &mut frame);
+        Self::calculate_crc_and_update_frame(&self.crc, &mut frame);
 
         frame
     }
@@ -425,7 +424,7 @@ impl InnerLoopController {
         frame[1] = CODE_SCAN_RATE;
         frame[2] = scan_rate;
 
-        Self::calculate_crc_and_update_frame(&self._crc, &mut frame);
+        Self::calculate_crc_and_update_frame(&self.crc, &mut frame);
 
         frame
     }
@@ -455,7 +454,7 @@ impl InnerLoopController {
         frame[3..7].copy_from_slice(&offset.to_be_bytes());
         frame[7..11].copy_from_slice(&sensitivity.to_be_bytes());
 
-        Self::calculate_crc_and_update_frame(&self._crc, &mut frame);
+        Self::calculate_crc_and_update_frame(&self.crc, &mut frame);
 
         frame
     }
@@ -740,7 +739,7 @@ impl InnerLoopController {
 
         let data = &frame[..frame_length - 2];
         let crc_received = u16::from_le_bytes([frame[frame_length - 2], frame[frame_length - 1]]);
-        let crc_calculated = self._crc.checksum(data);
+        let crc_calculated = self.crc.checksum(data);
 
         crc_received == crc_calculated
     }
@@ -754,26 +753,26 @@ mod tests {
     fn test_new() {
         let ilc = InnerLoopController::new();
 
-        assert_eq!(ilc._frames_get_force_and_status.len(), NUM_ACTUATOR);
+        assert_eq!(ilc.frames_get_force_and_status.len(), NUM_ACTUATOR);
         assert_eq!(
-            ilc._frames_get_force_and_status[1],
+            ilc.frames_get_force_and_status[1],
             [0x02, CODE_FORCE_REQUEST, 0x41, 0x21]
         );
 
         assert_eq!(
-            ilc._frames_temperature[0],
+            ilc.frames_temperature[0],
             [0x4F, CODE_MONITOR_SENSOR, 0x34, 0x7F]
         );
         assert_eq!(
-            ilc._frames_temperature[3],
+            ilc.frames_temperature[3],
             [0x52, CODE_MONITOR_SENSOR, 0x3D, 0x2F]
         );
         assert_eq!(
-            ilc._frame_displacement,
+            ilc.frame_displacement,
             [0x53, CODE_MONITOR_SENSOR, 0x3C, 0xBF]
         );
         assert_eq!(
-            ilc._frame_inclinometer,
+            ilc.frame_inclinometer,
             [0x54, CODE_MONITOR_SENSOR, 0x3E, 0x8F]
         );
     }
@@ -785,12 +784,12 @@ mod tests {
         // Check the CRC calculation matches the
         // "MB FPGA Serial Modbus Data Unit to String.vi" in ts_mtm2_cell.
         let mut frame_1 = [1, 2, 3, 4, 0, 0];
-        InnerLoopController::calculate_crc_and_update_frame(&ilc._crc, &mut frame_1);
+        InnerLoopController::calculate_crc_and_update_frame(&ilc.crc, &mut frame_1);
 
         assert_eq!(frame_1, [1, 2, 3, 4, 0xA1, 0x2B]);
 
         let mut frame_2 = [1, 2, 3, 4, 0, 0, 0];
-        InnerLoopController::calculate_crc_and_update_frame(&ilc._crc, &mut frame_2);
+        InnerLoopController::calculate_crc_and_update_frame(&ilc.crc, &mut frame_2);
 
         assert_eq!(frame_2, [1, 2, 3, 4, 0, 0xEA, 0xB8]);
     }
@@ -802,7 +801,7 @@ mod tests {
     fn test_calculate_crc_and_update_frame_panic() {
         let ilc = InnerLoopController::new();
 
-        InnerLoopController::calculate_crc_and_update_frame(&ilc._crc, &mut [0; 2]);
+        InnerLoopController::calculate_crc_and_update_frame(&ilc.crc, &mut [0; 2]);
     }
 
     #[test]

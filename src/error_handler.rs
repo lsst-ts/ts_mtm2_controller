@@ -48,7 +48,7 @@ pub struct ErrorHandler {
     pub actuators: Vec<Actuator>,
     // Summary of the faults status.
     pub summary_faults_status: u64,
-    _faults_mask: u64,
+    faults_mask: u64,
     // Inner loop controller (ILC) status.
     // The hash set of ilc contains the 0-based actuator index that has the
     // fault or triggered limit switches.
@@ -57,14 +57,14 @@ pub struct ErrorHandler {
     // abnormal encoder readings, but we do not want to trigger a fault for
     // them immediately. Therefore, we keep a count of consecutive abnormal
     // readings for each type of encoders.
-    _count_abnormal_reading_encoder: HashMap<String, i32>,
+    count_abnormal_reading_encoder: HashMap<String, i32>,
     // Count of the cycle time that is out of the maximum continuously.
-    _count_out_max_cycle_time: i32,
+    count_out_max_cycle_time: i32,
     // Counts to check the power voltages.
-    _count_voltage_communication: i32,
-    _count_voltage_motor: i32,
-    _max_count_voltage_communication: i32,
-    _max_count_voltage_motor: i32,
+    count_voltage_communication: i32,
+    count_voltage_motor: i32,
+    max_count_voltage_communication: i32,
+    max_count_voltage_motor: i32,
 }
 
 impl ErrorHandler {
@@ -104,17 +104,17 @@ impl ErrorHandler {
                 "config/cell/cell_actuator_mapping.yaml",
             )),
             summary_faults_status: 0,
-            _faults_mask: Self::get_faults_mask(),
+            faults_mask: Self::get_faults_mask(),
             ilc,
-            _count_abnormal_reading_encoder: count_abnormal_reading_encoder,
-            _count_out_max_cycle_time: 0,
+            count_abnormal_reading_encoder,
+            count_out_max_cycle_time: 0,
 
-            _count_voltage_communication: 0,
-            _count_voltage_motor: 0,
+            count_voltage_communication: 0,
+            count_voltage_motor: 0,
 
-            _max_count_voltage_communication: max_count_voltage_communication,
+            max_count_voltage_communication,
 
-            _max_count_voltage_motor: max_count_voltage_motor,
+            max_count_voltage_motor,
         }
     }
 
@@ -153,12 +153,12 @@ impl ErrorHandler {
             value.clear();
         });
 
-        self._count_abnormal_reading_encoder
+        self.count_abnormal_reading_encoder
             .iter_mut()
             .for_each(|(_, value)| {
                 *value = 0;
             });
-        self._count_out_max_cycle_time = 0;
+        self.count_out_max_cycle_time = 0;
     }
 
     /// Update the enabled faults mask.
@@ -226,7 +226,7 @@ impl ErrorHandler {
     /// # Returns
     /// True if there is any fault. Otherwise, False.
     pub fn has_fault(&self) -> bool {
-        (self.summary_faults_status & self._faults_mask) != 0
+        (self.summary_faults_status & self.faults_mask) != 0
     }
 
     /// Check the system condition of control loop.
@@ -246,40 +246,40 @@ impl ErrorHandler {
             if self.is_encoder_out_limit(&telemetry.ilc_encoders, true) {
                 // Increment the count of abnormal readings for the axial
                 // encoder.
-                self._count_abnormal_reading_encoder
+                self.count_abnormal_reading_encoder
                     .entry(String::from("axial"))
                     .and_modify(|count| *count += 1)
                     .or_insert(0);
             } else {
                 // Reset the count of abnormal readings for the axial encoder.
-                self._count_abnormal_reading_encoder
+                self.count_abnormal_reading_encoder
                     .insert(String::from("axial"), 0);
             }
 
             // Add a fault if the count of abnormal readings for the axial
             // encoder exceeds the limit.
             let ilc_stale_data_limit = self.config_data_acquisition.ilc_stale_data_limit;
-            if self._count_abnormal_reading_encoder["axial"] >= ilc_stale_data_limit {
+            if self.count_abnormal_reading_encoder["axial"] >= ilc_stale_data_limit {
                 self.add_error(ErrorCode::FaultAxialActuatorEncoderRange);
             }
 
             if self.is_encoder_out_limit(&telemetry.ilc_encoders, false) {
                 // Increment the count of abnormal readings for the tangent
                 // encoder.
-                self._count_abnormal_reading_encoder
+                self.count_abnormal_reading_encoder
                     .entry(String::from("tangent"))
                     .and_modify(|count| *count += 1)
                     .or_insert(0);
             } else {
                 // Reset the count of abnormal readings for the tangent
                 // encoder.
-                self._count_abnormal_reading_encoder
+                self.count_abnormal_reading_encoder
                     .insert(String::from("tangent"), 0);
             }
 
             // Add a fault if the count of abnormal readings for the tangent
             // encoder exceeds the limit.
-            if self._count_abnormal_reading_encoder["tangent"] >= ilc_stale_data_limit {
+            if self.count_abnormal_reading_encoder["tangent"] >= ilc_stale_data_limit {
                 self.add_error(ErrorCode::FaultTangentActuatorEncoderRange);
             }
 
@@ -653,14 +653,14 @@ impl ErrorHandler {
         // The frequencies of the control loop process and the data acquisition
         // process should be the same.
         if cycle_time > ((1000.0 / self.config_control_loop.control_frequency) as u64) {
-            self._count_out_max_cycle_time += 1;
+            self.count_out_max_cycle_time += 1;
         } else {
-            self._count_out_max_cycle_time = 0;
+            self.count_out_max_cycle_time = 0;
         }
 
-        if self._count_out_max_cycle_time == 0 {
+        if self.count_out_max_cycle_time == 0 {
             self.clear_error(ErrorCode::WarnCrioTiming);
-        } else if self._count_out_max_cycle_time >= self.config_control_loop.max_out_cycle_time {
+        } else if self.count_out_max_cycle_time >= self.config_control_loop.max_out_cycle_time {
             self.add_error(ErrorCode::FaultCrioTiming);
         } else {
             self.add_error(ErrorCode::WarnCrioTiming);
@@ -698,7 +698,7 @@ impl ErrorHandler {
 
         // Check the communication voltage.
         if is_power_on_communication {
-            if self._count_voltage_communication >= self._max_count_voltage_communication {
+            if self.count_voltage_communication >= self.max_count_voltage_communication {
                 let voltage = telemetry.power_processed["commVoltage"];
                 self.check_breaker_operation_voltage(PowerType::Communication, voltage);
                 self.check_voltage_in_range(
@@ -715,15 +715,15 @@ impl ErrorHandler {
 
                 self.check_breakers(PowerType::Communication, digital_input);
             } else {
-                self._count_voltage_communication += 1;
+                self.count_voltage_communication += 1;
             }
         } else {
-            self._count_voltage_communication = 0;
+            self.count_voltage_communication = 0;
         }
 
         // Check the motor voltage.
         if is_power_on_motor {
-            if self._count_voltage_motor >= self._max_count_voltage_motor {
+            if self.count_voltage_motor >= self.max_count_voltage_motor {
                 let voltage = telemetry.power_processed["motorVoltage"];
                 self.check_breaker_operation_voltage(PowerType::Motor, voltage);
                 self.check_voltage_in_range(
@@ -744,10 +744,10 @@ impl ErrorHandler {
                     self.add_error(ErrorCode::IgnoreFaultInterlock);
                 }
             } else {
-                self._count_voltage_motor += 1;
+                self.count_voltage_motor += 1;
             }
         } else {
-            self._count_voltage_motor = 0;
+            self.count_voltage_motor = 0;
         }
     }
 
@@ -1034,23 +1034,23 @@ mod tests {
         error_handler.ilc.get_mut("fault").unwrap().insert(1);
 
         error_handler
-            ._count_abnormal_reading_encoder
+            .count_abnormal_reading_encoder
             .insert(String::from("axial"), 1);
         error_handler
-            ._count_abnormal_reading_encoder
+            .count_abnormal_reading_encoder
             .insert(String::from("tangent"), 1);
 
-        error_handler._count_out_max_cycle_time = 1;
+        error_handler.count_out_max_cycle_time = 1;
 
         error_handler.clear();
 
         assert_eq!(error_handler.summary_faults_status, 0);
         assert_eq!(error_handler.ilc["fault"].len(), 0);
 
-        assert_eq!(error_handler._count_abnormal_reading_encoder["axial"], 0);
-        assert_eq!(error_handler._count_abnormal_reading_encoder["tangent"], 0);
+        assert_eq!(error_handler.count_abnormal_reading_encoder["axial"], 0);
+        assert_eq!(error_handler.count_abnormal_reading_encoder["tangent"], 0);
 
-        assert_eq!(error_handler._count_out_max_cycle_time, 0);
+        assert_eq!(error_handler.count_out_max_cycle_time, 0);
     }
 
     #[test]
@@ -1171,11 +1171,11 @@ mod tests {
             error_handler.check_condition_control_loop(&telemetry, true);
 
             assert_eq!(
-                error_handler._count_abnormal_reading_encoder["axial"],
+                error_handler.count_abnormal_reading_encoder["axial"],
                 idx + 2
             );
             assert_eq!(
-                error_handler._count_abnormal_reading_encoder["tangent"],
+                error_handler.count_abnormal_reading_encoder["tangent"],
                 idx + 2
             );
         }
@@ -1433,7 +1433,7 @@ mod tests {
 
         // Normal cycle time
         error_handler.check_cycle_time(45);
-        assert_eq!(error_handler._count_out_max_cycle_time, 0);
+        assert_eq!(error_handler.count_out_max_cycle_time, 0);
 
         // Has the warning error
         let max_out_cycle_time = error_handler.config_control_loop.max_out_cycle_time;
@@ -1457,7 +1457,7 @@ mod tests {
         assert!(!error_handler.has_error(ErrorCode::WarnCrioTiming));
         assert!(error_handler.has_error(ErrorCode::FaultCrioTiming));
 
-        assert_eq!(error_handler._count_out_max_cycle_time, 0);
+        assert_eq!(error_handler.count_out_max_cycle_time, 0);
     }
 
     #[test]
@@ -1481,8 +1481,8 @@ mod tests {
         telemetry.digital_input = TEST_DIGITAL_INPUT_POWER_COMM_MOTOR;
 
         // Need to run some cycles to pass the maximum counts
-        for _ in 0..(error_handler._max_count_voltage_communication
-            + error_handler._max_count_voltage_motor)
+        for _ in 0..(error_handler.max_count_voltage_communication
+            + error_handler.max_count_voltage_motor)
         {
             error_handler.check_condition_power_system(&telemetry, true, true);
         }

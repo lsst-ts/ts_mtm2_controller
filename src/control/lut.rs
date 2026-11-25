@@ -34,13 +34,13 @@ pub struct Lut {
     // Directory name.
     pub dir_name: String,
     // Reference angles of the gravity look-up table (LUT) in degrees.
-    _ref_angles: Vec<f64>,
+    ref_angles: Vec<f64>,
     // Lookup table for the gravity.
-    _gravity: SMatrix<f64, NUM_ACTUATOR, NUM_COLUMN_LUT_GRAVITY>,
+    gravity: SMatrix<f64, NUM_ACTUATOR, NUM_COLUMN_LUT_GRAVITY>,
     // Lookup table for the temperature.
-    _temperature: SMatrix<f64, NUM_AXIAL_ACTUATOR, NUM_LUT_TEMPERATURE>,
+    temperature: SMatrix<f64, NUM_AXIAL_ACTUATOR, NUM_LUT_TEMPERATURE>,
     // Temperature inversion matrix.
-    _temp_inv: SMatrix<f64, NUM_LUT_TEMPERATURE, NUM_TEMPERATURE_RING>,
+    temp_inv: SMatrix<f64, NUM_LUT_TEMPERATURE, NUM_TEMPERATURE_RING>,
 }
 
 impl Lut {
@@ -61,10 +61,10 @@ impl Lut {
                     panic!("Should be able to convert {:?} to a string", dir_path)
                 }),
             ),
-            _ref_angles: ref_angles,
-            _gravity: gravity,
-            _temperature: temperature,
-            _temp_inv: Self::calc_temp_inv_matrix(),
+            ref_angles,
+            gravity,
+            temperature,
+            temp_inv: Self::calc_temp_inv_matrix(),
         }
     }
 
@@ -196,12 +196,12 @@ impl Lut {
     ) -> (Vec<f64>, Vec<f64>) {
         let (forces_gravity, mut forces_temperature) = Self::calc_look_up_forces(
             lut_angle,
-            &self._ref_angles,
-            &self._gravity,
+            &self.ref_angles,
+            &self.gravity,
             ring_temperature,
             ref_temperature,
-            &self._temp_inv,
-            &self._temperature,
+            &self.temp_inv,
+            &self.temperature,
             enable_lut_temperature,
         );
 

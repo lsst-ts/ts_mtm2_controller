@@ -45,19 +45,19 @@ pub struct FpgaWrapper {
     pub digital_output: u8,
     // Session to communicate with the FPGA
     #[cfg(feature = "fpga")]
-    _session: Option<Session>,
+    session: Option<Session>,
     // FIFO for the data acquisition (power and digital input)
     #[cfg(feature = "fpga")]
-    _fifo_daq: Option<ReadFifo<u64>>,
+    fifo_daq: Option<ReadFifo<u64>>,
     #[cfg(feature = "fpga")]
     // Inbound FIFO to receive the frame from the inner-loop controller (ILC)
-    _fifo_inbound: Option<ReadFifo<u8>>,
+    fifo_inbound: Option<ReadFifo<u8>>,
     #[cfg(feature = "fpga")]
     // Outbound FIFO to send the frame to the ILC
-    _fifo_outbound: Option<WriteFifo<u8>>,
+    fifo_outbound: Option<WriteFifo<u8>>,
     #[cfg(feature = "fpga")]
     // Interrupt request (IRQ) context for waiting on the IRQ from the FPGA
-    _irq_context: Option<Context>,
+    irq_context: Option<Context>,
 }
 
 impl FpgaWrapper {
@@ -128,19 +128,19 @@ impl FpgaWrapper {
             digital_output: 0,
 
             #[cfg(feature = "fpga")]
-            _session: None,
+            session: None,
 
             #[cfg(feature = "fpga")]
-            _fifo_daq: None,
+            fifo_daq: None,
 
             #[cfg(feature = "fpga")]
-            _fifo_inbound: None,
+            fifo_inbound: None,
 
             #[cfg(feature = "fpga")]
-            _fifo_outbound: None,
+            fifo_outbound: None,
 
             #[cfg(feature = "fpga")]
-            _irq_context: None,
+            irq_context: None,
         }
     }
 
@@ -336,7 +336,7 @@ impl FpgaWrapper {
             match Session::open(&bitfile_absolute_path, &signature, _resource, true, false) {
                 Ok(session) => {
                     info!("Successfully opened the FPGA session.");
-                    self._session = Some(session);
+                    self.session = Some(session);
                 }
                 Err(error) => {
                     Self::log_error_and_panic(&format!(
@@ -381,7 +381,7 @@ impl FpgaWrapper {
         let config = self.get_serial_config()?;
         info!(
             "{}",
-            self._format_serial_config(
+            self.format_serial_config(
                 u16::from_be_bytes([config[0], config[1]]),
                 config[2],
                 config[3],
@@ -402,7 +402,7 @@ impl FpgaWrapper {
         let _register = self.registers.get("controlSerialConfigResource")?;
         #[cfg(feature = "fpga")]
         {
-            if let Some(session) = self._session.as_ref() {
+            if let Some(session) = self.session.as_ref() {
                 let mut config = [0; 6];
                 match session.read_array::<u8>(*_register, &mut config) {
                     Ok(()) => {
@@ -439,7 +439,7 @@ impl FpgaWrapper {
     ///
     /// # Returns
     /// A human-readable string representing the serial config resource.
-    fn _format_serial_config(
+    fn format_serial_config(
         &self,
         value_baud_rate: u16,
         value_parity: u8,
@@ -523,7 +523,7 @@ impl FpgaWrapper {
     /// None if the control register is not found or the value cannot be read
     /// or written.
     fn configure_serial_config(&self, mode: ModbusMode, _timeout: u32) -> Option<()> {
-        // See the self._format_serial_config() for the mapping between the
+        // See the self.format_serial_config() for the mapping between the
         // value of each field in the serial config resource and the actual
         // data bits.
         let mut _config = self.get_serial_config()?;
@@ -539,7 +539,7 @@ impl FpgaWrapper {
         let _register = self.registers.get("controlSerialConfigResource")?;
         #[cfg(feature = "fpga")]
         {
-            if let Some(session) = self._session.as_ref() {
+            if let Some(session) = self.session.as_ref() {
                 match session.write_array::<u8>(*_register, &_config) {
                     Ok(()) => {
                         info!("Successfully wrote the value of the control controlSerialConfigResource.");
@@ -590,7 +590,7 @@ impl FpgaWrapper {
         self.write_control_value_u16("controlCommandForFpga", command as u16)?;
         #[cfg(feature = "fpga")]
         {
-            if let Some(session) = self._session.as_ref() {
+            if let Some(session) = self.session.as_ref() {
                 if let Err(error) = session.acknowledge_irqs(_irq_number) {
                     error!(
                         "Failed to acknowledge IRQ number {}: {}",
@@ -599,7 +599,7 @@ impl FpgaWrapper {
                     return None;
                 }
 
-                if let Some(context) = self._irq_context.as_ref() {
+                if let Some(context) = self.irq_context.as_ref() {
                     match context.wait_on_irqs(_irq_number, _timeout) {
                         Ok((irqs_asserted, is_timed_out)) => {
                             if irqs_asserted != _irq_number {
@@ -643,7 +643,7 @@ impl FpgaWrapper {
         let _register = self.registers.get("indicatorErrorOut")?;
         #[cfg(feature = "fpga")]
         {
-            if let Some(session) = self._session.as_ref() {
+            if let Some(session) = self.session.as_ref() {
                 let mut ilc_error = [0; 5];
                 match session.read_array::<u8>(*_register, &mut ilc_error) {
                     Ok(()) => {
@@ -750,11 +750,11 @@ impl FpgaWrapper {
     fn reserve_irq_context(&mut self) {
         #[cfg(feature = "fpga")]
         {
-            if let Some(session) = self._session.as_ref() {
+            if let Some(session) = self.session.as_ref() {
                 match session.reserve_irq_context() {
                     Ok(context) => {
                         info!("Successfully reserved the IRQ context.");
-                        self._irq_context = Some(context);
+                        self.irq_context = Some(context);
                     }
                     Err(error) => {
                         Self::log_error_and_panic(&format!(
@@ -781,14 +781,14 @@ impl FpgaWrapper {
     fn open_fifo(&mut self, _depth_daq: usize, _depth_inbound_outbound: usize) {
         #[cfg(feature = "fpga")]
         {
-            if let Some(session) = self._session.as_ref() {
+            if let Some(session) = self.session.as_ref() {
                 match session.open_read_fifo::<u64>(self.registers["fifoDaq"], _depth_daq) {
                     Ok((reader, actual_depth)) => {
                         info!(
                             "Successfully opened the DAQ FIFO with actual depth {}.",
                             actual_depth
                         );
-                        self._fifo_daq = Some(reader);
+                        self.fifo_daq = Some(reader);
                     }
                     Err(error) => {
                         Self::log_error_and_panic(&format!(
@@ -806,7 +806,7 @@ impl FpgaWrapper {
                             "Successfully opened the Inbound FIFO with actual depth {}.",
                             actual_depth
                         );
-                        self._fifo_inbound = Some(reader);
+                        self.fifo_inbound = Some(reader);
                     }
                     Err(error) => {
                         Self::log_error_and_panic(&format!(
@@ -824,7 +824,7 @@ impl FpgaWrapper {
                             "Successfully opened the Outbound FIFO with actual depth {}.",
                             actual_depth
                         );
-                        self._fifo_outbound = Some(writer);
+                        self.fifo_outbound = Some(writer);
                     }
                     Err(error) => {
                         Self::log_error_and_panic(&format!(
@@ -936,7 +936,7 @@ impl FpgaWrapper {
     #[cfg(feature = "fpga")]
     fn read_control_value<T: Type>(&self, name: &str) -> Option<T> {
         let register = self.registers.get(name)?;
-        if let Some(session) = self._session.as_ref() {
+        if let Some(session) = self.session.as_ref() {
             match session.read::<T>(*register) {
                 Ok(value) => return Some(value),
                 Err(error) => {
@@ -1079,7 +1079,7 @@ impl FpgaWrapper {
     #[cfg(feature = "fpga")]
     fn write_control_value<T: Type>(&self, name: &str, value: T) -> Option<()> {
         let register = self.registers.get(name)?;
-        if let Some(session) = self._session.as_ref() {
+        if let Some(session) = self.session.as_ref() {
             match session.write::<T>(*register, value) {
                 Ok(_) => return Some(()),
                 Err(error) => {
@@ -1228,7 +1228,7 @@ impl FpgaWrapper {
     fn read_fifo_elements_daq(&self, _number: usize, _timeout: u32) -> Option<(Vec<u64>, usize)> {
         #[cfg(feature = "fpga")]
         {
-            self.read_fifo_elements(self._fifo_daq.as_ref(), _number, _timeout, "DAQ")
+            self.read_fifo_elements(self.fifo_daq.as_ref(), _number, _timeout, "DAQ")
         }
 
         #[cfg(not(feature = "fpga"))]
@@ -1319,7 +1319,7 @@ impl FpgaWrapper {
     ) -> Option<(Vec<u8>, usize)> {
         #[cfg(feature = "fpga")]
         {
-            self.read_fifo_elements(self._fifo_inbound.as_ref(), _number, _timeout, "Inbound")
+            self.read_fifo_elements(self.fifo_inbound.as_ref(), _number, _timeout, "Inbound")
         }
 
         #[cfg(not(feature = "fpga"))]
@@ -1397,7 +1397,7 @@ impl FpgaWrapper {
 
         #[cfg(feature = "fpga")]
         {
-            if let Some(session) = self._session.as_ref() {
+            if let Some(session) = self.session.as_ref() {
                 let bytes_at_port = session
                     .read::<u8>(self.registers["indicatorBytesAtPort"])
                     .ok()?;
@@ -1534,7 +1534,7 @@ impl FpgaWrapper {
         self.write_control_value_u8("controlPort", port)?;
         #[cfg(feature = "fpga")]
         {
-            if let Some(writer) = self._fifo_outbound.as_ref() {
+            if let Some(writer) = self.fifo_outbound.as_ref() {
                 if let Err(error) = writer.write(_frame, _timeout) {
                     error!("Failed to write to the Outbound FIFO: {}", error);
                     return None;
@@ -1692,22 +1692,22 @@ impl Drop for FpgaWrapper {
     fn drop(&mut self) {
         #[cfg(feature = "fpga")]
         {
-            if self._fifo_daq.is_some() {
-                self._fifo_daq = None;
+            if self.fifo_daq.is_some() {
+                self.fifo_daq = None;
             }
 
-            if self._fifo_inbound.is_some() {
-                self._fifo_inbound = None;
+            if self.fifo_inbound.is_some() {
+                self.fifo_inbound = None;
             }
 
-            if self._fifo_outbound.is_some() {
-                self._fifo_outbound = None;
+            if self.fifo_outbound.is_some() {
+                self.fifo_outbound = None;
             }
 
             info!("Closed the FIFOs.");
 
-            if self._irq_context.is_some() {
-                self._irq_context = None;
+            if self.irq_context.is_some() {
+                self.irq_context = None;
             }
 
             info!("Closed the IRQ context.");
@@ -1809,7 +1809,7 @@ mod tests {
     #[test]
     fn test_format_serial_config() {
         let fpga_wrapper = create_fpga_wrapper();
-        let message = fpga_wrapper._format_serial_config(20, 0, 0, 3, 0);
+        let message = fpga_wrapper.format_serial_config(20, 0, 0, 3, 0);
         assert_eq!(
             message,
             "Serial config - Baud rate: 921.6 kbps, Parity: None, Flow control: None, Data bits: 8, Stop bits: 1."
@@ -2020,7 +2020,7 @@ mod tests {
         fn test_open() {
             let fpga_wrapper = create_fpga_wrapper_and_open(90);
 
-            assert!(fpga_wrapper._session.is_some());
+            assert!(fpga_wrapper.session.is_some());
         }
 
         #[test]
@@ -2216,7 +2216,7 @@ mod tests {
             // Write the elemenets to the Outbound FIFO and do the echo command
             // to move the elements to the Inbound FIFO in the FPGA code.
             let data = [1, 2, 3, 4];
-            if let Some(outbound_fifo) = fpga_wrapper._fifo_outbound.as_ref() {
+            if let Some(outbound_fifo) = fpga_wrapper.fifo_outbound.as_ref() {
                 let _ = outbound_fifo.write(&data, 50);
             }
             fpga_wrapper.clear_fifo_outbound_inbound(50);
@@ -2231,7 +2231,7 @@ mod tests {
             // Write the elemenets to the Outbound FIFO and do the echo command
             // to move the elements to the Inbound FIFO in the FPGA code.
             let data = [1, 2, 3, 4];
-            if let Some(outbound_fifo) = fpga_wrapper._fifo_outbound.as_ref() {
+            if let Some(outbound_fifo) = fpga_wrapper.fifo_outbound.as_ref() {
                 let _ = outbound_fifo.write(&data, 50);
             }
             fpga_wrapper.command_ilc(IlcCommand::Echo, IRQ_NUMBER_ILC, 50);
