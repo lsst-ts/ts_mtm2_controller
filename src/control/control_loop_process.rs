@@ -48,21 +48,21 @@ pub struct ControlLoopProcess {
     // Control loop
     pub control_loop: ControlLoop,
     // Command schema
-    _command_schema: CommandSchema,
+    command_schema: CommandSchema,
     // Sender to the data acquisition
-    _sender_to_daq: SyncSender<Value>,
+    sender_to_daq: SyncSender<Value>,
     // Sender of the telemetry to the model
-    _sender_to_model: SyncSender<Telemetry>,
+    sender_to_model: SyncSender<Telemetry>,
     // Sender of the message to the control loop
-    _sender_to_control_loop: SyncSender<Value>,
+    sender_to_control_loop: SyncSender<Value>,
     // Receiver of the message to the control loop
-    _receiver_to_control_loop: Receiver<Value>,
+    receiver_to_control_loop: Receiver<Value>,
     // Sender of the telemetry to the control loop
-    _sender_telemetry_to_control_loop: SyncSender<TelemetryControlLoop>,
+    sender_telemetry_to_control_loop: SyncSender<TelemetryControlLoop>,
     // Receiver of the telemetry to the control loop
-    _receiver_telemetry_to_control_loop: Receiver<TelemetryControlLoop>,
+    receiver_telemetry_to_control_loop: Receiver<TelemetryControlLoop>,
     // Stop the loop
-    _stop: Arc<AtomicBool>,
+    stop: Arc<AtomicBool>,
 }
 
 impl ControlLoopProcess {
@@ -97,18 +97,16 @@ impl ControlLoopProcess {
         Self {
             control_loop: ControlLoop::new(config, is_mirror, is_simulation_mode),
 
-            _command_schema: Self::create_command_schema(),
+            command_schema: Self::create_command_schema(),
 
-            _sender_to_daq: sender_to_daq.clone(),
-            _sender_to_model: sender_to_model.clone(),
+            sender_to_daq: sender_to_daq.clone(),
+            sender_to_model: sender_to_model.clone(),
 
-            _sender_to_control_loop: sender_to_control_loop,
-            _receiver_to_control_loop: receiver_to_control_loop,
-
-            _sender_telemetry_to_control_loop: sender_telemetry_to_control_loop,
-            _receiver_telemetry_to_control_loop: receiver_telemetry_to_control_loop,
-
-            _stop: stop.clone(),
+            sender_to_control_loop,
+            receiver_to_control_loop,
+            sender_telemetry_to_control_loop,
+            receiver_telemetry_to_control_loop,
+            stop: stop.clone(),
         }
     }
 
@@ -135,7 +133,7 @@ impl ControlLoopProcess {
     /// # Returns
     /// The sender to the control loop.
     pub fn get_sender_to_control_loop(&self) -> SyncSender<Value> {
-        self._sender_to_control_loop.clone()
+        self.sender_to_control_loop.clone()
     }
 
     /// Get the sender of the telemetry to the control loop.
@@ -143,7 +141,7 @@ impl ControlLoopProcess {
     /// # Returns
     /// The sender of the telemetry to the control loop.
     pub fn get_sender_telemetry_to_control_loop(&self) -> SyncSender<TelemetryControlLoop> {
-        self._sender_telemetry_to_control_loop.clone()
+        self.sender_telemetry_to_control_loop.clone()
     }
 
     /// Run the control loop.
@@ -159,7 +157,7 @@ impl ControlLoopProcess {
         let period = (1000.0 / self.control_loop.config.control_frequency) as u64;
         let mut seq_id_move_actuator_steps = 0;
         let mut processed_telemetry: Option<TelemetryControlLoop> = None;
-        while !self._stop.load(Ordering::Relaxed) {
+        while !self.stop.load(Ordering::Relaxed) {
             // Time the control loop
             let now = Instant::now();
 
@@ -186,8 +184,8 @@ impl ControlLoopProcess {
             let mut is_telemetry_command = false;
             let mut is_internal_command = false;
             let mut is_set_mode_command = false;
-            while let Ok(message) = self._receiver_to_control_loop.try_recv() {
-                command_result = Some(self._command_schema.execute(
+            while let Ok(message) = self.receiver_to_control_loop.try_recv() {
+                command_result = Some(self.command_schema.execute(
                     &message,
                     None,
                     None,
@@ -237,7 +235,7 @@ impl ControlLoopProcess {
                 seq_id_move_actuator_steps =
                     self.get_next_seq_id_move_actuator_steps(seq_id_move_actuator_steps);
                 if self
-                    ._sender_to_daq
+                    .sender_to_daq
                     .try_send(json!({
                         "id": CommandMoveActuatorSteps.name(),
                         "seq_id_move_actuator_steps": seq_id_move_actuator_steps,
@@ -270,7 +268,7 @@ impl ControlLoopProcess {
                 }
             }
 
-            let _ = self._sender_to_model.try_send(Telemetry::new(
+            let _ = self.sender_to_model.try_send(Telemetry::new(
                 None,
                 processed_telemetry.take(),
                 command_result,
@@ -280,7 +278,7 @@ impl ControlLoopProcess {
             // Calculate the remaining time to wait for the new telemetry.
             let wait_telemetry_time = period.saturating_sub(cycle_time);
             match self
-                ._receiver_telemetry_to_control_loop
+                .receiver_telemetry_to_control_loop
                 .recv_timeout(Duration::from_millis(wait_telemetry_time))
             {
                 Ok(telemetry) => {
@@ -387,19 +385,19 @@ mod tests {
     fn test_new() {
         let control_loop_process = create_control_loop_process().0;
 
-        assert_eq!(control_loop_process._command_schema.number_of_commands(), 8);
+        assert_eq!(control_loop_process.command_schema.number_of_commands(), 8);
     }
 
     #[test]
     fn test_run() {
         let (mut control_loop_process, receiver_to_model, sender_to_daq, receiver_to_daq) =
             create_control_loop_process();
-        let stop = control_loop_process._stop.clone();
+        let stop = control_loop_process.stop.clone();
 
         let (mut data_acquisition_process, _receiver_telemetry_power) =
             create_data_acquisition_process(
-                &control_loop_process._sender_telemetry_to_control_loop,
-                &control_loop_process._sender_to_model,
+                &control_loop_process.sender_telemetry_to_control_loop,
+                &control_loop_process.sender_to_model,
                 sender_to_daq,
                 receiver_to_daq,
                 &stop,

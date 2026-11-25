@@ -34,29 +34,29 @@ use ts_control_utils::{
 };
 
 pub struct ClosedLoop {
-    _prefilter_axial: BiquadraticFilter,
-    _prefilter_tangent: BiquadraticFilter,
-    _command_delay_axial: SimpleDelayFilter,
-    _command_delay_tangent: SimpleDelayFilter,
-    _control_filter_axial: BiquadraticFilter,
-    _control_filter_tangent: BiquadraticFilter,
-    _feedforward_delay_filter: SimpleDelayFilter,
+    prefilter_axial: BiquadraticFilter,
+    prefilter_tangent: BiquadraticFilter,
+    command_delay_axial: SimpleDelayFilter,
+    command_delay_tangent: SimpleDelayFilter,
+    control_filter_axial: BiquadraticFilter,
+    control_filter_tangent: BiquadraticFilter,
+    feedforward_delay_filter: SimpleDelayFilter,
     // Decoupling matrix
     pub kdc: SMatrix<f64, NUM_ACTIVE_ACTUATOR, NUM_ACTIVE_ACTUATOR>,
     // Influence matrix
     pub kinfl: SMatrix<f64, NUM_ACTIVE_ACTUATOR, NUM_ACTIVE_ACTUATOR>,
     // Hardpoint compensation matrix
     pub hd_comp: SMatrix<f64, NUM_ACTIVE_ACTUATOR, NUM_HARDPOINTS>,
-    _deadband_control_axial: DeadbandControl,
-    _deadband_control_tangent: DeadbandControl,
-    _gain_schedular: GainSchedular,
-    _step_limit_axial: i32,
-    _step_limit_tangent: i32,
-    _in_position: InPosition,
-    _is_feedforward: bool,
-    _is_feedback: bool,
-    _is_deadzone_enabled_axial: bool,
-    _is_deadzone_enabled_tangent: bool,
+    deadband_control_axial: DeadbandControl,
+    deadband_control_tangent: DeadbandControl,
+    gain_schedular: GainSchedular,
+    step_limit_axial: i32,
+    step_limit_tangent: i32,
+    in_position: InPosition,
+    is_feedforward: bool,
+    is_feedback: bool,
+    is_deadzone_enabled_axial: bool,
+    is_deadzone_enabled_tangent: bool,
 }
 
 impl ClosedLoop {
@@ -158,54 +158,51 @@ impl ClosedLoop {
         is_deadzone_enabled_tangent: bool,
     ) -> Self {
         Self {
-            _prefilter_axial: BiquadraticFilter::new(
+            prefilter_axial: BiquadraticFilter::new(
                 gain_prefilter_axial,
                 params_prefilter_axial,
                 NUM_AXIAL_ACTUATOR,
             ),
-            _prefilter_tangent: BiquadraticFilter::new(
+            prefilter_tangent: BiquadraticFilter::new(
                 gain_prefilter_tangent,
                 params_prefilter_tangent,
                 NUM_TANGENT_LINK,
             ),
 
-            _command_delay_axial: SimpleDelayFilter::new(
-                params_cmd_delay_axial,
-                NUM_AXIAL_ACTUATOR,
-            ),
-            _command_delay_tangent: SimpleDelayFilter::new(
+            command_delay_axial: SimpleDelayFilter::new(params_cmd_delay_axial, NUM_AXIAL_ACTUATOR),
+            command_delay_tangent: SimpleDelayFilter::new(
                 params_cmd_delay_tangent,
                 NUM_TANGENT_LINK,
             ),
 
-            _control_filter_axial: BiquadraticFilter::new(
+            control_filter_axial: BiquadraticFilter::new(
                 gain_control_filter_axial,
                 params_control_filter_axial,
                 NUM_ACTIVE_ACTUATOR_AXIAL,
             ),
-            _control_filter_tangent: BiquadraticFilter::new(
+            control_filter_tangent: BiquadraticFilter::new(
                 gain_control_filter_tangent,
                 params_control_filter_tangent,
                 NUM_ACTIVE_ACTUATOR_TANGENT,
             ),
 
-            _feedforward_delay_filter: SimpleDelayFilter::new(&[1.0, -1.0], NUM_ACTIVE_ACTUATOR),
+            feedforward_delay_filter: SimpleDelayFilter::new(&[1.0, -1.0], NUM_ACTIVE_ACTUATOR),
 
             kdc: *kdc,
             kinfl: *kinfl,
 
             hd_comp: *hd_comp,
 
-            _deadband_control_axial: DeadbandControl::new(
+            deadband_control_axial: DeadbandControl::new(
                 thresholds_deadzone_axial[0],
                 thresholds_deadzone_axial[1],
             ),
-            _deadband_control_tangent: DeadbandControl::new(
+            deadband_control_tangent: DeadbandControl::new(
                 thresholds_deadzone_tangent[0],
                 thresholds_deadzone_tangent[1],
             ),
 
-            _gain_schedular: GainSchedular::new(
+            gain_schedular: GainSchedular::new(
                 min_gain_schedular_axial,
                 min_gain_schedular_tangent,
                 num_sample_ramp_up,
@@ -213,21 +210,19 @@ impl ClosedLoop {
                 max_sample_settle,
             ),
 
-            _step_limit_axial: step_limit_axial,
-            _step_limit_tangent: step_limit_tangent,
-
-            _in_position: InPosition::new(
+            step_limit_axial,
+            step_limit_tangent,
+            in_position: InPosition::new(
                 in_position_window_size,
                 in_position_control_frequency,
                 in_position_threshold_axial,
                 in_position_threshold_tangent,
             ),
 
-            _is_feedforward: is_feedforward,
-            _is_feedback: is_feedback,
-
-            _is_deadzone_enabled_axial: is_deadzone_enabled_axial,
-            _is_deadzone_enabled_tangent: is_deadzone_enabled_tangent,
+            is_feedforward,
+            is_feedback,
+            is_deadzone_enabled_axial,
+            is_deadzone_enabled_tangent,
         }
     }
 
@@ -236,23 +231,23 @@ impl ClosedLoop {
     /// # Arguments
     /// * `reset_all` - Reset all of the internal data or not.
     pub fn reset(&mut self, reset_all: bool) {
-        self._prefilter_axial.reset();
-        self._prefilter_tangent.reset();
+        self.prefilter_axial.reset();
+        self.prefilter_tangent.reset();
 
-        self._command_delay_axial.reset();
-        self._command_delay_tangent.reset();
+        self.command_delay_axial.reset();
+        self.command_delay_tangent.reset();
 
-        self._control_filter_axial.reset();
-        self._control_filter_tangent.reset();
+        self.control_filter_axial.reset();
+        self.control_filter_tangent.reset();
 
-        self._feedforward_delay_filter.reset();
+        self.feedforward_delay_filter.reset();
 
-        self._deadband_control_axial.reset(reset_all);
-        self._deadband_control_tangent.reset(reset_all);
+        self.deadband_control_axial.reset(reset_all);
+        self.deadband_control_tangent.reset(reset_all);
 
-        self._gain_schedular.reset();
+        self.gain_schedular.reset();
 
-        self._in_position.reset();
+        self.in_position.reset();
     }
 
     /// Calculate the actuator steps to move in the next control cycle.
@@ -299,7 +294,7 @@ impl ClosedLoop {
             hardpoints,
         );
 
-        let error_axial_active = if self._is_feedback {
+        let error_axial_active = if self.is_feedback {
             demand_axial_active
                 .iter()
                 .zip(feedback_axial.iter())
@@ -309,7 +304,7 @@ impl ClosedLoop {
             demand_axial_active
         };
 
-        let error_tangent_active = if self._is_feedback {
+        let error_tangent_active = if self.is_feedback {
             demand_tangent_active
                 .iter()
                 .zip(feedback_tangent.iter())
@@ -320,9 +315,8 @@ impl ClosedLoop {
         };
 
         // Apply the control filter
-        let error_axial_active_filter = self._control_filter_axial.filter(&error_axial_active);
-        let error_tangent_active_filter =
-            self._control_filter_tangent.filter(&error_tangent_active);
+        let error_axial_active_filter = self.control_filter_axial.filter(&error_axial_active);
+        let error_tangent_active_filter = self.control_filter_tangent.filter(&error_tangent_active);
 
         // Multiply with the decoupling matrix and gains
         let mut error_active_filter = error_axial_active_filter;
@@ -331,7 +325,7 @@ impl ClosedLoop {
         let mut steps_active: SVector<f64, NUM_ACTIVE_ACTUATOR> =
             self.kdc * SVector::from_iterator(error_active_filter);
 
-        let (gain_axial, gain_tangent) = self._gain_schedular.get_gain(is_in_position);
+        let (gain_axial, gain_tangent) = self.gain_schedular.get_gain(is_in_position);
         steps_active
             .row_iter_mut()
             .enumerate()
@@ -353,7 +347,7 @@ impl ClosedLoop {
         // original LabVIEW developer only commented this is just for the
         // temporary use in "Control Loop (FIFO).vi".
         let steps_feedforward = self.calc_steps_feedforward(force_demanded, hardpoints);
-        let steps = if self._is_feedforward {
+        let steps = if self.is_feedforward {
             steps_active + SVector::<f64, NUM_ACTIVE_ACTUATOR>::from_iterator(steps_feedforward)
         } else {
             steps_active
@@ -385,7 +379,7 @@ impl ClosedLoop {
 
         let mut error_active = error_axial_active;
         error_active.extend(error_tangent_active);
-        let is_in_position = self._in_position.is_in_position(&error_active);
+        let is_in_position = self.in_position.is_in_position(&error_active);
 
         (
             steps_all_saturated,
@@ -404,14 +398,14 @@ impl ClosedLoop {
     /// Filtered demanded force.
     fn filter_force_demanded(&mut self, force_demanded: &[f64], is_axail: bool) -> Vec<f64> {
         let prefilter = if is_axail {
-            &mut self._prefilter_axial
+            &mut self.prefilter_axial
         } else {
-            &mut self._prefilter_tangent
+            &mut self.prefilter_tangent
         };
         let command_delay_filter = if is_axail {
-            &mut self._command_delay_axial
+            &mut self.command_delay_axial
         } else {
-            &mut self._command_delay_tangent
+            &mut self.command_delay_tangent
         };
 
         let force_demanded_prefilter = prefilter.filter(force_demanded);
@@ -466,21 +460,21 @@ impl ClosedLoop {
         // Select the latched forces of hardpoints
         let (measured_passive, measured_active) = Self::split_1d_array(force_measured, hardpoints);
 
-        let latched_passive_axial = self._deadband_control_axial.select(
+        let latched_passive_axial = self.deadband_control_axial.select(
             &demand_hardpoint_axial
                 .iter()
                 .zip(measured_passive[..NUM_HARDPOINTS_AXIAL].iter())
                 .map(|(demand, measured)| demand - measured)
                 .collect::<Vec<f64>>(),
-            self._is_deadzone_enabled_axial,
+            self.is_deadzone_enabled_axial,
         );
-        let latched_passive_tangent = self._deadband_control_tangent.select(
+        let latched_passive_tangent = self.deadband_control_tangent.select(
             &demand_hardpoint_tangent
                 .iter()
                 .zip(measured_passive[NUM_HARDPOINTS_AXIAL..].iter())
                 .map(|(demand, measured)| demand - measured)
                 .collect::<Vec<f64>>(),
-            self._is_deadzone_enabled_tangent,
+            self.is_deadzone_enabled_tangent,
         );
 
         // The feedbacked forces of active actutors need to consider the
@@ -528,7 +522,7 @@ impl ClosedLoop {
         let steps: SVector<f64, NUM_ACTIVE_ACTUATOR> = self.kinfl * force_demanded_active_diff;
 
         // Pass the delay filter
-        self._feedforward_delay_filter.filter(steps.as_slice())
+        self.feedforward_delay_filter.filter(steps.as_slice())
     }
 
     /// Saturate the actuator steps in each control cycle.
@@ -545,9 +539,9 @@ impl ClosedLoop {
             .enumerate()
             .map(|(idx, step)| {
                 if idx < NUM_AXIAL_ACTUATOR {
-                    clip(*step, -self._step_limit_axial, self._step_limit_axial)
+                    clip(*step, -self.step_limit_axial, self.step_limit_axial)
                 } else {
-                    clip(*step, -self._step_limit_tangent, self._step_limit_tangent)
+                    clip(*step, -self.step_limit_tangent, self.step_limit_tangent)
                 }
             })
             .collect()
@@ -776,16 +770,16 @@ mod tests {
 
         let actuator_steps_saturated = closed_loop.saturate_actuator_steps(&actuator_steps);
 
-        assert_eq!(actuator_steps_saturated[0], closed_loop._step_limit_axial);
-        assert_eq!(actuator_steps_saturated[1], -closed_loop._step_limit_axial);
+        assert_eq!(actuator_steps_saturated[0], closed_loop.step_limit_axial);
+        assert_eq!(actuator_steps_saturated[1], -closed_loop.step_limit_axial);
 
         assert_eq!(
             actuator_steps_saturated[NUM_ACTUATOR - 1],
-            closed_loop._step_limit_tangent
+            closed_loop.step_limit_tangent
         );
         assert_eq!(
             actuator_steps_saturated[NUM_ACTUATOR - 2],
-            -closed_loop._step_limit_tangent
+            -closed_loop.step_limit_tangent
         );
     }
 }

@@ -43,18 +43,18 @@ use crate::power::config_power::ConfigPower;
 use ts_control_utils::{enums::BitEnum, utility::get_parameter};
 
 pub struct MockPlant {
-    _static_transfer_matrix: SMatrix<f64, NUM_ACTUATOR, NUM_ACTUATOR>,
+    static_transfer_matrix: SMatrix<f64, NUM_ACTUATOR, NUM_ACTUATOR>,
     // Current positions of the actuator in steps referenced to the home
     // position.
     pub actuator_steps: Vec<i32>,
     // Actuator force based on the mirror's weight in Newton.
-    _actuator_force_weight: Vec<f64>,
+    actuator_force_weight: Vec<f64>,
     // Actuator force based on the step in Newton
-    _actuator_force_step: Vec<f64>,
+    actuator_force_step: Vec<f64>,
     // Inclinometer angle in degree.
     pub inclinometer_angle: f64,
-    _inclinometer_offset: f64,
-    _mirror_weight_kg: f64,
+    inclinometer_offset: f64,
+    mirror_weight_kg: f64,
     // Ring temperature in degree Celsius. The order is: [LG2-1, LG2-2, LG2-3,
     // LG2-4, LG3-1, LG3-2, LG3-3, LG3-4, LG4-1, LG4-2, LG4-3, LG4-4].
     pub temperature_ring: Vec<f64>,
@@ -65,7 +65,7 @@ pub struct MockPlant {
     // Power systems.
     pub power_system_communication: MockPowerSystem,
     pub power_system_motor: MockPowerSystem,
-    _ilcs: Vec<MockInnerLoopController>,
+    ilcs: Vec<MockInnerLoopController>,
     // Digital output.
     pub digital_output: u8,
 }
@@ -134,21 +134,19 @@ impl MockPlant {
         }
 
         Self {
-            _static_transfer_matrix: matrix,
+            static_transfer_matrix: matrix,
 
             actuator_steps: vec![0; NUM_ACTUATOR],
-            _actuator_force_weight: Self::get_forces_mirror_weight(
+            actuator_force_weight: Self::get_forces_mirror_weight(
                 inclinometer_angle,
                 inclinometer_offset,
                 mirror_weight_kg,
             ),
-            _actuator_force_step: vec![0.0; NUM_ACTUATOR],
+            actuator_force_step: vec![0.0; NUM_ACTUATOR],
 
             inclinometer_angle,
-            _inclinometer_offset: inclinometer_offset,
-
-            _mirror_weight_kg: mirror_weight_kg,
-
+            inclinometer_offset,
+            mirror_weight_kg,
             temperature_ring,
             temperature_intake: vec![PLANT_TEMPERATURE_LOW; NUM_TEMPERATURE_INTAKE],
             temperature_exhaust: vec![PLANT_TEMPERATURE_HIGH; NUM_TEMPERATURE_EXHAUST],
@@ -156,8 +154,7 @@ impl MockPlant {
             power_system_communication,
             power_system_motor,
 
-            _ilcs: ilcs,
-
+            ilcs,
             digital_output: 0,
         }
     }
@@ -320,24 +317,24 @@ impl MockPlant {
     /// * `inclinometer_angle` - The inclinometer angle in degree.
     pub fn set_inclinometer_angle(&mut self, inclinometer_angle: f64) {
         self.inclinometer_angle = inclinometer_angle;
-        self._actuator_force_weight = Self::get_forces_mirror_weight(
+        self.actuator_force_weight = Self::get_forces_mirror_weight(
             inclinometer_angle,
-            self._inclinometer_offset,
-            self._mirror_weight_kg,
+            self.inclinometer_offset,
+            self.mirror_weight_kg,
         );
     }
 
     /// Set the inclinometer value in the monitor inner-loop controller (ILC)
     /// data.
     pub fn set_monitor_ilc_inclinometer(&mut self) {
-        self._ilcs[NUM_INNER_LOOP_CONTROLLER - 1].monitor_values =
+        self.ilcs[NUM_INNER_LOOP_CONTROLLER - 1].monitor_values =
             vec![self.inclinometer_angle as f32];
     }
 
     /// Set the displacement values in the monitor inner-loop controller (ILC)
     /// data.
     pub fn set_monitor_ilc_displacement(&mut self) {
-        self._ilcs[NUM_INNER_LOOP_CONTROLLER - 2].monitor_values = vec![0.0; NUM_IMS_READING];
+        self.ilcs[NUM_INNER_LOOP_CONTROLLER - 2].monitor_values = vec![0.0; NUM_IMS_READING];
     }
 
     /// Set the temperature values in the monitor inner-loop controller (ILC)
@@ -352,25 +349,25 @@ impl MockPlant {
         // 1: Cell: Intake-1, Exhaust-1, Exhaust-2, Intake-2
         // 2: Mirror (LG4): LG4-1, LG4-2, LG4-3, LG4-4
         // 3: Mirror (LG3): LG3-1, LG3-2, LG3-3, LG3-4
-        self._ilcs[NUM_ACTUATOR].monitor_values = vec![
+        self.ilcs[NUM_ACTUATOR].monitor_values = vec![
             ring[0] as f32,
             ring[1] as f32,
             ring[2] as f32,
             ring[3] as f32,
         ];
-        self._ilcs[NUM_ACTUATOR + 1].monitor_values = vec![
+        self.ilcs[NUM_ACTUATOR + 1].monitor_values = vec![
             intake[0] as f32,
             exhaust[0] as f32,
             exhaust[1] as f32,
             intake[1] as f32,
         ];
-        self._ilcs[NUM_ACTUATOR + 2].monitor_values = vec![
+        self.ilcs[NUM_ACTUATOR + 2].monitor_values = vec![
             ring[8] as f32,
             ring[9] as f32,
             ring[10] as f32,
             ring[11] as f32,
         ];
-        self._ilcs[NUM_ACTUATOR + 3].monitor_values = vec![
+        self.ilcs[NUM_ACTUATOR + 3].monitor_values = vec![
             ring[4] as f32,
             ring[5] as f32,
             ring[6] as f32,
@@ -383,7 +380,7 @@ impl MockPlant {
         let encoders = self.get_actuator_encoders();
         let forces = self.get_actuator_forces();
         for idx in 0..NUM_ACTUATOR {
-            self._ilcs[idx].update_encoder_and_force(encoders[idx], forces[idx]);
+            self.ilcs[idx].update_encoder_and_force(encoders[idx], forces[idx]);
         }
     }
 
@@ -404,9 +401,9 @@ impl MockPlant {
     /// A vector of actuator forces in Newton.
     pub fn get_actuator_forces(&self) -> Vec<f64> {
         let forces = self
-            ._actuator_force_weight
+            .actuator_force_weight
             .iter()
-            .zip(&self._actuator_force_step)
+            .zip(&self.actuator_force_step)
             .map(|(x, y)| x + y)
             .collect();
 
@@ -416,7 +413,7 @@ impl MockPlant {
     /// Reset the actuator steps to zero.
     pub fn reset_actuator_steps(&mut self) {
         self.actuator_steps = vec![0; NUM_ACTUATOR];
-        self._actuator_force_step = vec![0.0; NUM_ACTUATOR];
+        self.actuator_force_step = vec![0.0; NUM_ACTUATOR];
     }
 
     /// Request the inner-loop controller (ILC).
@@ -430,7 +427,7 @@ impl MockPlant {
     pub fn request_ilc(&mut self, frame_request: &[u8]) -> Vec<u8> {
         if frame_request[1] == CODE_STEP_MOTOR_BROADCAST {
             for idx in 0..NUM_ACTUATOR {
-                self._ilcs[idx].request(frame_request);
+                self.ilcs[idx].request(frame_request);
             }
 
             // Apply the steps. Convert the u8 to i8 first to get the negative
@@ -446,7 +443,7 @@ impl MockPlant {
         } else {
             // To zero-based address by subtracting 1 from the first byte of the
             // request frame.
-            let frame_response = self._ilcs[(frame_request[0] - 1) as usize].request(frame_request);
+            let frame_response = self.ilcs[(frame_request[0] - 1) as usize].request(frame_request);
 
             // Only send the payload.
             self.get_ilc_payload(&frame_response)
@@ -499,8 +496,8 @@ impl MockPlant {
             actuator_steps.iter().map(|&x| x as f64).collect(),
         );
 
-        let force = self._static_transfer_matrix * steps;
-        self._actuator_force_step
+        let force = self.static_transfer_matrix * steps;
+        self.actuator_force_step
             .iter_mut()
             .zip(force.iter())
             .for_each(|(x, y)| {
@@ -516,7 +513,7 @@ impl MockPlant {
     /// Returns
     /// The mode of the ILC.
     pub fn get_ilc_mode_by_address(&self, address: usize) -> InnerLoopControlMode {
-        self._ilcs[address].mode
+        self.ilcs[address].mode
     }
 
     /// Calculate the independent measurement system (IMS) readings based on the
@@ -826,7 +823,7 @@ mod tests {
         assert_eq!(mock_plant.inclinometer_angle, 89.06);
 
         assert_relative_eq!(
-            mock_plant._actuator_force_weight[0],
+            mock_plant.actuator_force_weight[0],
             216.2329167,
             epsilon = EPSILON
         );
@@ -840,7 +837,7 @@ mod tests {
         mock_plant.set_monitor_ilc_inclinometer();
 
         assert_eq!(
-            mock_plant._ilcs[NUM_INNER_LOOP_CONTROLLER - 1].monitor_values[0],
+            mock_plant.ilcs[NUM_INNER_LOOP_CONTROLLER - 1].monitor_values[0],
             mock_plant.inclinometer_angle as f32
         );
     }
@@ -852,7 +849,7 @@ mod tests {
         mock_plant.set_monitor_ilc_displacement();
 
         assert_eq!(
-            mock_plant._ilcs[NUM_INNER_LOOP_CONTROLLER - 2].monitor_values,
+            mock_plant.ilcs[NUM_INNER_LOOP_CONTROLLER - 2].monitor_values,
             vec![0.0; NUM_IMS_READING]
         );
     }
@@ -869,19 +866,19 @@ mod tests {
         mock_plant.set_monitor_ilc_temperature();
 
         assert_eq!(
-            mock_plant._ilcs[NUM_ACTUATOR].monitor_values,
+            mock_plant.ilcs[NUM_ACTUATOR].monitor_values,
             vec![1.0, 2.0, 3.0, 4.0]
         );
         assert_eq!(
-            mock_plant._ilcs[NUM_ACTUATOR + 1].monitor_values,
+            mock_plant.ilcs[NUM_ACTUATOR + 1].monitor_values,
             vec![13.0, 15.0, 16.0, 14.0]
         );
         assert_eq!(
-            mock_plant._ilcs[NUM_ACTUATOR + 2].monitor_values,
+            mock_plant.ilcs[NUM_ACTUATOR + 2].monitor_values,
             vec![9.0, 10.0, 11.0, 12.0]
         );
         assert_eq!(
-            mock_plant._ilcs[NUM_ACTUATOR + 3].monitor_values,
+            mock_plant.ilcs[NUM_ACTUATOR + 3].monitor_values,
             vec![5.0, 6.0, 7.0, 8.0]
         );
     }
@@ -895,8 +892,8 @@ mod tests {
         let encoders = mock_plant.get_actuator_encoders();
         let forces = mock_plant.get_actuator_forces();
         for idx in 0..NUM_ACTUATOR {
-            assert_eq!(mock_plant._ilcs[idx].data.encoder_count, encoders[idx]);
-            assert_eq!(mock_plant._ilcs[idx].data.force, -forces[idx] as f32);
+            assert_eq!(mock_plant.ilcs[idx].data.encoder_count, encoders[idx]);
+            assert_eq!(mock_plant.ilcs[idx].data.force, -forces[idx] as f32);
         }
     }
 
@@ -916,7 +913,7 @@ mod tests {
     fn test_get_actuator_forces() {
         let mut mock_plant = create_mock_plant();
         mock_plant.set_inclinometer_angle(89.06);
-        mock_plant._actuator_force_step[0] = 2.1;
+        mock_plant.actuator_force_step[0] = 2.1;
 
         let forces = mock_plant.get_actuator_forces();
 
@@ -954,11 +951,11 @@ mod tests {
 
             let expected_communication_counter = (idx % 16) << 4;
             assert_eq!(
-                mock_plant._ilcs[0].data.status,
+                mock_plant.ilcs[0].data.status,
                 expected_communication_counter
             );
             assert_eq!(
-                mock_plant._ilcs[NUM_ACTUATOR - 1].data.status,
+                mock_plant.ilcs[NUM_ACTUATOR - 1].data.status,
                 expected_communication_counter
             );
         }
@@ -999,8 +996,8 @@ mod tests {
         let mut mock_plant = create_mock_plant();
 
         let address = 1;
-        mock_plant._ilcs[address].update_communication_counter(1);
-        mock_plant._ilcs[address].update_encoder_and_force(123, 456.78);
+        mock_plant.ilcs[address].update_communication_counter(1);
+        mock_plant.ilcs[address].update_encoder_and_force(123, 456.78);
 
         let ilc = InnerLoopController::new();
         let frame_request = ilc.get_frame_get_force_and_status(address).unwrap();
@@ -1065,7 +1062,7 @@ mod tests {
 
         assert_eq!(mock_plant.actuator_steps[0], 1);
         assert_relative_eq!(
-            mock_plant._actuator_force_step[0],
+            mock_plant.actuator_force_step[0],
             -0.0571288,
             epsilon = EPSILON
         );
@@ -1075,7 +1072,7 @@ mod tests {
 
         assert_eq!(mock_plant.actuator_steps[0], 2);
         assert_relative_eq!(
-            mock_plant._actuator_force_step[0],
+            mock_plant.actuator_force_step[0],
             -0.1142577,
             epsilon = EPSILON
         );
@@ -1095,7 +1092,7 @@ mod tests {
         mock_plant.reset_actuator_steps();
 
         assert_eq!(mock_plant.actuator_steps[0], 0);
-        assert_eq!(mock_plant._actuator_force_step[0], 0.0);
+        assert_eq!(mock_plant.actuator_force_step[0], 0.0);
     }
 
     #[test]

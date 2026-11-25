@@ -22,10 +22,10 @@
 use crate::constants::NUM_HARDPOINTS_AXIAL;
 
 pub struct DeadbandControl {
-    _threshold_lower: f64,
-    _threshold_upper: f64,
-    _keep_tracking: bool,
-    _hardpoint_error_track: Vec<f64>,
+    threshold_lower: f64,
+    threshold_upper: f64,
+    keep_tracking: bool,
+    hardpoint_error_track: Vec<f64>,
 }
 
 impl DeadbandControl {
@@ -44,10 +44,10 @@ impl DeadbandControl {
     /// A new DeadbandControl object.
     pub fn new(threshold_lower: f64, threshold_upper: f64) -> Self {
         Self {
-            _threshold_lower: threshold_lower,
-            _threshold_upper: threshold_upper,
-            _keep_tracking: false,
-            _hardpoint_error_track: vec![0.0; NUM_HARDPOINTS_AXIAL],
+            threshold_lower,
+            threshold_upper,
+            keep_tracking: false,
+            hardpoint_error_track: vec![0.0; NUM_HARDPOINTS_AXIAL],
         }
     }
 
@@ -56,10 +56,10 @@ impl DeadbandControl {
     /// # Arguments
     /// * `reset_all` - Reset all of the internal data or not.
     pub fn reset(&mut self, reset_all: bool) {
-        self._keep_tracking = false;
+        self.keep_tracking = false;
 
         if reset_all {
-            self._hardpoint_error_track = vec![0.0; NUM_HARDPOINTS_AXIAL];
+            self.hardpoint_error_track = vec![0.0; NUM_HARDPOINTS_AXIAL];
         }
     }
 
@@ -81,10 +81,10 @@ impl DeadbandControl {
             "Size of hardpoint error should be {NUM_HARDPOINTS_AXIAL}."
         );
 
-        let threshold = if self._keep_tracking {
-            self._threshold_upper
+        let threshold = if self.keep_tracking {
+            self.threshold_upper
         } else {
-            self._threshold_lower
+            self.threshold_lower
         };
         let keep_tracking = is_enabled
             && (hardpoint_error
@@ -92,13 +92,13 @@ impl DeadbandControl {
                 .fold(0.0_f64, |max: f64, &val| max.max(val.abs()))
                 < threshold);
 
-        if !(keep_tracking && self._keep_tracking) {
-            self._hardpoint_error_track = hardpoint_error.to_vec();
+        if !(keep_tracking && self.keep_tracking) {
+            self.hardpoint_error_track = hardpoint_error.to_vec();
         }
 
-        self._keep_tracking = keep_tracking;
+        self.keep_tracking = keep_tracking;
 
-        self._hardpoint_error_track.clone()
+        self.hardpoint_error_track.clone()
     }
 }
 
@@ -114,11 +114,11 @@ mod tests {
     fn test_new() {
         let deadband_control = create_deadband_control();
 
-        assert_eq!(deadband_control._threshold_lower, 1.0);
-        assert_eq!(deadband_control._threshold_upper, 2.0);
-        assert_eq!(deadband_control._keep_tracking, false);
+        assert_eq!(deadband_control.threshold_lower, 1.0);
+        assert_eq!(deadband_control.threshold_upper, 2.0);
+        assert_eq!(deadband_control.keep_tracking, false);
         assert_eq!(
-            deadband_control._hardpoint_error_track,
+            deadband_control.hardpoint_error_track,
             vec![0.0; NUM_HARDPOINTS_AXIAL]
         );
     }
@@ -138,7 +138,7 @@ mod tests {
         let hardpoint_error_selected = deadband_control.select(&hardpoint_error, false);
 
         assert_eq!(hardpoint_error_selected, hardpoint_error);
-        assert_eq!(deadband_control._keep_tracking, false);
+        assert_eq!(deadband_control.keep_tracking, false);
     }
 
     #[test]
@@ -150,14 +150,14 @@ mod tests {
         let hardpoint_error_selected_1 = deadband_control.select(&hardpoint_error_1, true);
 
         assert_eq!(hardpoint_error_selected_1, hardpoint_error_1);
-        assert_eq!(deadband_control._keep_tracking, true);
+        assert_eq!(deadband_control.keep_tracking, true);
 
         // Use the latched hardpoint error
         let hardpoint_error_2 = vec![0.3, 0.4, 0.0];
         let hardpoint_error_selected_2 = deadband_control.select(&hardpoint_error_2, true);
 
         assert_eq!(hardpoint_error_selected_2, hardpoint_error_1);
-        assert_eq!(deadband_control._keep_tracking, true);
+        assert_eq!(deadband_control.keep_tracking, true);
 
         // Still use the latched hardpoint error because the maximum value is
         // still lower than the upper limit
@@ -165,7 +165,7 @@ mod tests {
         let hardpoint_error_selected_3 = deadband_control.select(&hardpoint_error_3, true);
 
         assert_eq!(hardpoint_error_selected_3, hardpoint_error_1);
-        assert_eq!(deadband_control._keep_tracking, true);
+        assert_eq!(deadband_control.keep_tracking, true);
 
         // The latch is broken because the maximum error is higher than the
         // upper threshold
@@ -173,7 +173,7 @@ mod tests {
         let hardpoint_error_selected_4 = deadband_control.select(&hardpoint_error_4, true);
 
         assert_eq!(hardpoint_error_selected_4, hardpoint_error_4);
-        assert_eq!(deadband_control._keep_tracking, false);
+        assert_eq!(deadband_control.keep_tracking, false);
 
         // After the latch is broken, we need to wait until the maximum error
         // is lower than the lower threshold
@@ -181,14 +181,14 @@ mod tests {
         let hardpoint_error_selected_5 = deadband_control.select(&hardpoint_error_5, true);
 
         assert_eq!(hardpoint_error_selected_5, hardpoint_error_5);
-        assert_eq!(deadband_control._keep_tracking, false);
+        assert_eq!(deadband_control.keep_tracking, false);
 
         // Latch the hardpoint error again
         let hardpoint_error_6 = vec![-0.3, -0.4, 0.0];
         let hardpoint_error_selected_6 = deadband_control.select(&hardpoint_error_6, true);
 
         assert_eq!(hardpoint_error_selected_6, hardpoint_error_6);
-        assert_eq!(deadband_control._keep_tracking, true);
+        assert_eq!(deadband_control.keep_tracking, true);
     }
 
     #[test]
@@ -200,14 +200,14 @@ mod tests {
         let hardpoint_error_selected_1 = deadband_control.select(&hardpoint_error_1, false);
 
         assert_eq!(hardpoint_error_selected_1, hardpoint_error_1);
-        assert_eq!(deadband_control._keep_tracking, false);
+        assert_eq!(deadband_control.keep_tracking, false);
 
         // Enabled
         let hardpoint_error_2 = vec![0.2, 0.3, 0.0];
         let hardpoint_error_selected_2 = deadband_control.select(&hardpoint_error_2, true);
 
         assert_eq!(hardpoint_error_selected_2, hardpoint_error_2);
-        assert_eq!(deadband_control._keep_tracking, false);
+        assert_eq!(deadband_control.keep_tracking, false);
     }
 
     #[test]
@@ -220,13 +220,13 @@ mod tests {
         // Do not reset all
         deadband_control.reset(false);
 
-        assert_eq!(deadband_control._keep_tracking, false);
-        assert_eq!(deadband_control._hardpoint_error_track, hardpoint_error);
+        assert_eq!(deadband_control.keep_tracking, false);
+        assert_eq!(deadband_control.hardpoint_error_track, hardpoint_error);
 
         // Reset all
         deadband_control.reset(true);
         assert_eq!(
-            deadband_control._hardpoint_error_track,
+            deadband_control.hardpoint_error_track,
             vec![0.0; NUM_HARDPOINTS_AXIAL]
         );
     }

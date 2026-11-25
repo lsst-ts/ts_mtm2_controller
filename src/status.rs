@@ -33,7 +33,7 @@ use crate::power::sub_power_system::SubPowerSystem;
 #[derive(Default)]
 pub struct Status {
     // Connection status. True if connected. Otherwise, false.
-    _connections: HashMap<Commander, bool>,
+    connections: HashMap<Commander, bool>,
     // Mirror is in position or not.
     pub is_in_position: bool,
     // Cell temperature is high or not
@@ -85,8 +85,7 @@ impl Status {
         });
 
         Self {
-            _connections: connections,
-
+            connections,
             is_in_position: false,
             is_cell_temperature_high: false,
             is_interlock_on: true,
@@ -114,7 +113,7 @@ impl Status {
     /// # Returns
     /// True if the source was connected. Otherwise, false.
     pub fn is_connected(&self, source: Commander) -> bool {
-        self._connections[&source]
+        self.connections[&source]
     }
 
     /// Update the connection status.
@@ -123,7 +122,7 @@ impl Status {
     /// `source` - Source of the connection.
     /// `is_connected` - Is connected or not.
     pub fn update_connection_status(&mut self, source: Commander, is_connected: bool) {
-        if let Some(connection) = self._connections.get_mut(&source) {
+        if let Some(connection) = self.connections.get_mut(&source) {
             *connection = is_connected;
         }
     }
@@ -133,7 +132,7 @@ impl Status {
     /// # Returns
     /// True if any connection exists. Otherwise, false.
     pub fn has_connection(&self) -> bool {
-        self._connections.values().any(|connection| *connection)
+        self.connections.values().any(|connection| *connection)
     }
 
     /// Check if all the inner loop controllers (ILCs) are enabled.

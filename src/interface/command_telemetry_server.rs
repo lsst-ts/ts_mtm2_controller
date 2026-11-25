@@ -38,25 +38,25 @@ use ts_control_utils::{constants::TERMINATOR, tcp_server::TcpServer};
 
 pub struct CommandTelemetryServer {
     // Name of the server.
-    _name: Commander,
+    name: Commander,
     // A string that holds the hostname or IP address.
-    _host: String,
+    host: String,
     // Port numbers
-    _ports: HashMap<String, i32>,
+    ports: HashMap<String, i32>,
     // Timeout in milliseconds.
     pub timeout: u64,
     // An Arc instance that holds the AtomicBool instance to stop the server.
-    _stop: Arc<AtomicBool>,
+    stop: Arc<AtomicBool>,
     // Sender of the messages from the TCP/IP.
-    _sender_from_tcp: SyncSender<Value>,
+    sender_from_tcp: SyncSender<Value>,
     // Senders of the messages to the TCP/IP servers.
     pub senders_to_tcp: HashMap<String, Option<SyncSender<Vec<Value>>>>,
     // Server's connection status.
-    _connections: HashMap<String, Arc<AtomicBool>>,
+    connections: HashMap<String, Arc<AtomicBool>>,
     // Thread handles for the command and telemetry servers
-    _handles: Vec<JoinHandle<()>>,
+    handles: Vec<JoinHandle<()>>,
     // List of the registered commands.
-    _commands: Vec<String>,
+    commands: Vec<String>,
 }
 
 impl CommandTelemetryServer {
@@ -98,22 +98,20 @@ impl CommandTelemetryServer {
         senders_to_tcp.insert("telemetry".to_string(), None);
 
         Self {
-            _name: name,
-
-            _host: String::from(host),
-            _ports: ports,
+            name,
+            host: String::from(host),
+            ports,
             timeout,
 
-            _stop: stop.clone(),
+            stop: stop.clone(),
 
-            _sender_from_tcp: sender,
+            sender_from_tcp: sender,
             senders_to_tcp,
 
-            _connections: connections,
+            connections,
+            handles: Vec::new(),
 
-            _handles: Vec::new(),
-
-            _commands: Vec::new(),
+            commands: Vec::new(),
         }
     }
 
@@ -128,8 +126,8 @@ impl CommandTelemetryServer {
         }
 
         let command = String::from(command_name);
-        if !self._commands.contains(&command) {
-            self._commands.push(command);
+        if !self.commands.contains(&command) {
+            self.commands.push(command);
         }
     }
 
@@ -140,11 +138,11 @@ impl CommandTelemetryServer {
     /// The second integer is the telemetry port number.
     pub fn run_servers(&mut self) -> (i32, i32) {
         // Create the command and telemetry servers
-        let mut command_server = CommandServer::new(&self._sender_from_tcp);
-        let mut telemetry_server = TelemetryServer::new(&self._sender_from_tcp);
+        let mut command_server = CommandServer::new(&self.sender_from_tcp);
+        let mut telemetry_server = TelemetryServer::new(&self.sender_from_tcp);
 
         // Register the commands
-        command_server.register_commands(&self._commands);
+        command_server.register_commands(&self.commands);
 
         // Get the sender to the TCP/IP
         self.senders_to_tcp.insert(
@@ -157,32 +155,32 @@ impl CommandTelemetryServer {
         );
 
         // Create the TCP servers
-        let name_command_server = self._name.as_ref().to_string() + " CommandServer";
+        let name_command_server = self.name.as_ref().to_string() + " CommandServer";
         let mut tcp_server_command = TcpServer::new(
             &name_command_server,
-            &self._host,
-            self._ports["command"],
+            &self.host,
+            self.ports["command"],
             self.timeout,
             TERMINATOR.as_ref(),
-            &self._stop,
+            &self.stop,
         );
 
-        let name_telemetry_server = self._name.as_ref().to_string() + " TelemetryServer";
+        let name_telemetry_server = self.name.as_ref().to_string() + " TelemetryServer";
         let mut tcp_server_telemetry = TcpServer::new(
             &name_telemetry_server,
-            &self._host,
-            self._ports["telemetry"],
+            &self.host,
+            self.ports["telemetry"],
             self.timeout,
             TERMINATOR.as_ref(),
-            &self._stop,
+            &self.stop,
         );
 
         // Get the reference to check if the server is connected
-        self._connections.insert(
+        self.connections.insert(
             "command".to_string(),
             tcp_server_command.get_connection_status_reference(),
         );
-        self._connections.insert(
+        self.connections.insert(
             "telemetry".to_string(),
             tcp_server_telemetry.get_connection_status_reference(),
         );
@@ -208,8 +206,8 @@ impl CommandTelemetryServer {
             );
         });
 
-        self._handles.push(handle_command);
-        self._handles.push(handle_telemetry);
+        self.handles.push(handle_command);
+        self.handles.push(handle_telemetry);
 
         (port_command, port_telemetry)
     }
@@ -218,22 +216,22 @@ impl CommandTelemetryServer {
     pub fn run_monitor_loop(&mut self) {
         info!(
             "{} command-telemetry server starts to monitor the connection status.",
-            self._name.as_ref()
+            self.name.as_ref()
         );
 
         let mut are_connected = false;
-        while !self._stop.load(Ordering::Relaxed) {
+        while !self.stop.load(Ordering::Relaxed) {
             if self.are_connected() != are_connected {
                 are_connected = !are_connected;
 
                 if self
-                    ._sender_from_tcp
+                    .sender_from_tcp
                     .try_send(Event::get_message_tcp_ip_connected(are_connected))
                     .is_err()
                 {
                     info!(
                         "{} command-telemetry server failed to send the connection status.",
-                        self._name.as_ref()
+                        self.name.as_ref()
                     );
                 }
             }
@@ -245,7 +243,7 @@ impl CommandTelemetryServer {
 
         info!(
             "{} command-telemetry server stops the monitoring of connection status.",
-            self._name.as_ref()
+            self.name.as_ref()
         );
     }
 
@@ -255,15 +253,15 @@ impl CommandTelemetryServer {
     /// A boolean value. If the servers are connected, return true. Otherwise,
     /// return false.
     fn are_connected(&self) -> bool {
-        self._connections["command"].load(Ordering::Relaxed)
-            && self._connections["telemetry"].load(Ordering::Relaxed)
+        self.connections["command"].load(Ordering::Relaxed)
+            && self.connections["telemetry"].load(Ordering::Relaxed)
     }
 
     /// Stop the command and telemetry servers.
     fn stop(&mut self) {
-        self._stop.store(true, Ordering::Relaxed);
+        self.stop.store(true, Ordering::Relaxed);
 
-        for handle in self._handles.drain(..) {
+        for handle in self.handles.drain(..) {
             handle.join().expect("Server handle should join.");
         }
     }
@@ -327,19 +325,19 @@ mod tests {
 
         // Ignore the command that does not start with "cmd_".
         server.register_command("test");
-        assert_eq!(server._commands, Vec::<String>::new());
+        assert_eq!(server.commands, Vec::<String>::new());
 
         // First command.
         server.register_command("cmd_test");
-        assert_eq!(server._commands, vec!["cmd_test"]);
+        assert_eq!(server.commands, vec!["cmd_test"]);
 
         // Repeated command.
         server.register_command("cmd_test");
-        assert_eq!(server._commands, vec!["cmd_test"]);
+        assert_eq!(server.commands, vec!["cmd_test"]);
 
         // Second command.
         server.register_command("cmd_test2");
-        assert_eq!(server._commands, vec!["cmd_test", "cmd_test2"]);
+        assert_eq!(server.commands, vec!["cmd_test", "cmd_test2"]);
     }
 
     #[test]
@@ -355,7 +353,7 @@ mod tests {
 
         server.stop();
 
-        assert!(server._stop.load(Ordering::Relaxed));
+        assert!(server.stop.load(Ordering::Relaxed));
     }
 
     #[test]

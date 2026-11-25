@@ -29,15 +29,19 @@ pub struct Actuator {
     pub actuator_serial_number: String,
     // Load cell
     pub cell_serial_number: String,
-    // Sensitivity (mV/V)
-    _cell_sensitivity: f64,
+    // Sensitivity (mV/V). Read in the unit tests only.
+    #[allow(dead_code)]
+    cell_sensitivity: f64,
     // Encoder limit
-    _encoder_limit_extend: i32,
-    _encoder_limit_retract: i32,
-    // Displacement data (mm)
-    _displacement_limit_extend: f64,
-    _displacement_limit_retract: f64,
-    _displacement_range: f64,
+    encoder_limit_extend: i32,
+    encoder_limit_retract: i32,
+    // Displacement data (mm). Read in the unit tests only.
+    #[allow(dead_code)]
+    displacement_limit_extend: f64,
+    #[allow(dead_code)]
+    displacement_limit_retract: f64,
+    #[allow(dead_code)]
+    displacement_range: f64,
     // Displacement gain
     // Step (mm/step)
     pub gain_step_to_mm: f64,
@@ -61,16 +65,16 @@ impl Actuator {
             actuator_serial_number: get_parameter(filepath, "actuator_serial_number"),
 
             cell_serial_number: get_parameter(filepath, "cell_serial_number"),
-            _cell_sensitivity: get_parameter(filepath, "cell_sensitivity"),
+            cell_sensitivity: get_parameter(filepath, "cell_sensitivity"),
 
-            _encoder_limit_extend: get_parameter(filepath, "encoder_limit_extend"),
-            _encoder_limit_retract: get_parameter(filepath, "encoder_limit_retract"),
+            encoder_limit_extend: get_parameter(filepath, "encoder_limit_extend"),
+            encoder_limit_retract: get_parameter(filepath, "encoder_limit_retract"),
 
-            _displacement_limit_extend: m_to_mm
+            displacement_limit_extend: m_to_mm
                 * get_parameter::<f64>(filepath, "displacement_limit_extend"),
-            _displacement_limit_retract: m_to_mm
+            displacement_limit_retract: m_to_mm
                 * get_parameter::<f64>(filepath, "displacement_limit_retract"),
-            _displacement_range: m_to_mm * get_parameter::<f64>(filepath, "displacement_range"),
+            displacement_range: m_to_mm * get_parameter::<f64>(filepath, "displacement_range"),
 
             gain_step_to_mm: get_parameter(filepath, "gain_step_to_mm"),
             gain_step_to_count: get_parameter(filepath, "gain_step_to_count"),
@@ -85,7 +89,7 @@ impl Actuator {
     /// # Returns
     /// True if the encoder value is out of limit. Otherwise, False.
     pub fn is_encoder_out_limit(&self, value: i32) -> bool {
-        (value < self._encoder_limit_retract) || (value > self._encoder_limit_extend)
+        (value < self.encoder_limit_retract) || (value > self.encoder_limit_extend)
     }
 
     /// Convert encoder value to step and position.
@@ -167,22 +171,22 @@ mod tests {
         assert_eq!(actuator.actuator_serial_number, "001");
 
         assert_eq!(actuator.cell_serial_number, "748512");
-        assert_eq!(actuator._cell_sensitivity, 1.60926);
+        assert_eq!(actuator.cell_sensitivity, 1.60926);
 
-        assert_eq!(actuator._encoder_limit_extend, 1719494);
-        assert_eq!(actuator._encoder_limit_retract, -1719494);
+        assert_eq!(actuator.encoder_limit_extend, 1719494);
+        assert_eq!(actuator.encoder_limit_retract, -1719494);
 
         assert_relative_eq!(
-            actuator._displacement_limit_extend,
+            actuator.displacement_limit_extend,
             10.3604,
             epsilon = EPSILON
         );
         assert_relative_eq!(
-            actuator._displacement_limit_retract,
+            actuator.displacement_limit_retract,
             1.9786,
             epsilon = EPSILON
         );
-        assert_relative_eq!(actuator._displacement_range, 8.3818, epsilon = EPSILON);
+        assert_relative_eq!(actuator.displacement_range, 8.3818, epsilon = EPSILON);
 
         assert_eq!(actuator.gain_step_to_mm, 1.9967536601e-05);
         assert_eq!(actuator.gain_step_to_count, 8.19562539783576);
@@ -193,13 +197,13 @@ mod tests {
         let actuator = create_actuator();
 
         // Out of limit
-        assert!(actuator.is_encoder_out_limit(actuator._encoder_limit_extend + 1));
-        assert!(actuator.is_encoder_out_limit(actuator._encoder_limit_retract - 1));
+        assert!(actuator.is_encoder_out_limit(actuator.encoder_limit_extend + 1));
+        assert!(actuator.is_encoder_out_limit(actuator.encoder_limit_retract - 1));
 
         // In limit
         assert!(!actuator.is_encoder_out_limit(0));
-        assert!(!actuator.is_encoder_out_limit(actuator._encoder_limit_extend));
-        assert!(!actuator.is_encoder_out_limit(actuator._encoder_limit_retract));
+        assert!(!actuator.is_encoder_out_limit(actuator.encoder_limit_extend));
+        assert!(!actuator.is_encoder_out_limit(actuator.encoder_limit_retract));
     }
 
     #[test]

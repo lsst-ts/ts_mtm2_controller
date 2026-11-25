@@ -30,7 +30,7 @@ use ts_control_utils::tcp_server::TcpServer;
 
 pub struct TelemetryServer {
     // Sender of the messages to the TCP/IP.
-    _sender_to_tcp: SyncSender<Vec<Value>>,
+    sender_to_tcp: SyncSender<Vec<Value>>,
     // Receiver of the messages to the TCP/IP.
     pub receiver_to_tcp: Receiver<Vec<Value>>,
     // Sender of the messages from the TCP/IP.
@@ -49,7 +49,7 @@ impl TelemetryServer {
         let (sender_to_tcp, receiver_to_tcp) = sync_channel(BOUND_SYNC_CHANNEL);
 
         Self {
-            _sender_to_tcp: sender_to_tcp,
+            sender_to_tcp,
             receiver_to_tcp,
 
             sender_from_tcp: sender.clone(),
@@ -61,7 +61,7 @@ impl TelemetryServer {
     /// # Returns
     /// Sender.
     pub fn get_sender_to_tcp(&self) -> SyncSender<Vec<Value>> {
-        self._sender_to_tcp.clone()
+        self.sender_to_tcp.clone()
     }
 
     /// Process the telemetry.

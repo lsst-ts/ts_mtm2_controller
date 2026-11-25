@@ -26,25 +26,25 @@ pub struct MockPowerSystem {
     // Is breaker on or not.
     pub is_breaker_on: bool,
     // Current voltage in volt.
-    _voltage: f64,
+    voltage: f64,
     // Current current in ampere.
-    _current: f64,
+    current: f64,
     // Maximum voltage in volt.
-    _max_voltage: f64,
+    max_voltage: f64,
     // Maximum current in ampere.
-    _max_current: f64,
+    max_current: f64,
     // Specifies the minimum voltage level, plus some hysteresis, required to
     // operate the electronic breakers.
-    _breaker_operating_voltage: f64,
+    breaker_operating_voltage: f64,
     // Current counts used to simulate the time for the increase and decrease of
     // the output voltage and current.
-    _count_voltage: i32,
-    _count_current: i32,
+    count_voltage: i32,
+    count_current: i32,
     // The maximum counts for the power and breaker operations.
-    _max_count_power_on: i32,
-    _max_count_power_off: i32,
-    _max_count_breaker_on: i32,
-    _max_count_breaker_off: i32,
+    max_count_power_on: i32,
+    max_count_power_off: i32,
+    max_count_breaker_on: i32,
+    max_count_breaker_off: i32,
 }
 
 impl MockPowerSystem {
@@ -79,22 +79,20 @@ impl MockPowerSystem {
             is_power_on: false,
             is_breaker_on: false,
 
-            _voltage: 0.0,
-            _current: 0.0,
+            voltage: 0.0,
+            current: 0.0,
 
-            _max_voltage: max_voltage,
-            _max_current: max_current,
+            max_voltage,
+            max_current,
+            breaker_operating_voltage,
+            count_voltage: 0,
+            count_current: 0,
 
-            _breaker_operating_voltage: breaker_operating_voltage,
+            max_count_power_on: time_power_on / time_unit,
+            max_count_power_off: time_power_off / time_unit,
 
-            _count_voltage: 0,
-            _count_current: 0,
-
-            _max_count_power_on: time_power_on / time_unit,
-            _max_count_power_off: time_power_off / time_unit,
-
-            _max_count_breaker_on: time_breaker_on / time_unit,
-            _max_count_breaker_off: time_breaker_off / time_unit,
+            max_count_breaker_on: time_breaker_on / time_unit,
+            max_count_breaker_off: time_breaker_off / time_unit,
         }
     }
 
@@ -112,25 +110,25 @@ impl MockPowerSystem {
     /// The voltage in volt.
     fn calculate_voltage(&mut self) -> f64 {
         // Cache the voltage before updating it.
-        let voltage = self._voltage;
+        let voltage = self.voltage;
 
         if self.is_power_on {
-            Self::saturate_count(&mut self._count_voltage, self._max_count_power_on);
+            Self::saturate_count(&mut self.count_voltage, self.max_count_power_on);
 
-            if self._count_voltage < self._max_count_power_on {
-                self._count_voltage += 1;
+            if self.count_voltage < self.max_count_power_on {
+                self.count_voltage += 1;
 
-                self._voltage = self._max_voltage
-                    * (self._count_voltage as f64 / self._max_count_power_on as f64);
+                self.voltage =
+                    self.max_voltage * (self.count_voltage as f64 / self.max_count_power_on as f64);
             }
         } else {
-            Self::saturate_count(&mut self._count_voltage, self._max_count_power_off);
+            Self::saturate_count(&mut self.count_voltage, self.max_count_power_off);
 
-            if self._count_voltage > 0 {
-                self._count_voltage -= 1;
+            if self.count_voltage > 0 {
+                self.count_voltage -= 1;
 
-                self._voltage = self._max_voltage
-                    * (self._count_voltage as f64 / self._max_count_power_off as f64);
+                self.voltage = self.max_voltage
+                    * (self.count_voltage as f64 / self.max_count_power_off as f64);
             }
         }
 
@@ -154,25 +152,25 @@ impl MockPowerSystem {
     /// The current in ampere.
     fn calculate_current(&mut self) -> f64 {
         // Cache the current before updating it.
-        let current = self._current;
+        let current = self.current;
 
         if self.is_breaker_on {
-            Self::saturate_count(&mut self._count_current, self._max_count_breaker_on);
+            Self::saturate_count(&mut self.count_current, self.max_count_breaker_on);
 
-            if self.is_breaker_charging() && (self._count_current < self._max_count_breaker_on) {
-                self._count_current += 1;
+            if self.is_breaker_charging() && (self.count_current < self.max_count_breaker_on) {
+                self.count_current += 1;
 
-                self._current = self._max_current
-                    * (self._count_current as f64 / self._max_count_breaker_on as f64);
+                self.current = self.max_current
+                    * (self.count_current as f64 / self.max_count_breaker_on as f64);
             }
         } else {
-            Self::saturate_count(&mut self._count_current, self._max_count_breaker_off);
+            Self::saturate_count(&mut self.count_current, self.max_count_breaker_off);
 
-            if self._count_current > 0 {
-                self._count_current -= 1;
+            if self.count_current > 0 {
+                self.count_current -= 1;
 
-                self._current = self._max_current
-                    * (self._count_current as f64 / self._max_count_breaker_off as f64);
+                self.current = self.max_current
+                    * (self.count_current as f64 / self.max_count_breaker_off as f64);
             }
         }
 
@@ -184,7 +182,7 @@ impl MockPowerSystem {
     /// # Returns
     /// True if the breaker is charging, false otherwise.
     fn is_breaker_charging(&self) -> bool {
-        self.is_breaker_on && self.is_power_on && (self._voltage >= self._breaker_operating_voltage)
+        self.is_breaker_on && self.is_power_on && (self.voltage >= self.breaker_operating_voltage)
     }
 
     /// Check if the breaker is enabled.
@@ -194,7 +192,7 @@ impl MockPowerSystem {
     pub fn is_breaker_enabled(&self) -> bool {
         // Randomly say that the breaker is enabled once the current is greater
         // than or equal to half of the maximum current.
-        self.is_breaker_charging() && (self._current >= (self._max_current / 2.0))
+        self.is_breaker_charging() && (self.current >= (self.max_current / 2.0))
     }
 }
 
@@ -224,10 +222,10 @@ mod tests {
     fn test_new() {
         let power_system = create_mock_power_system();
 
-        assert_eq!(power_system._max_count_power_on, 3);
-        assert_eq!(power_system._max_count_power_off, 2);
-        assert_eq!(power_system._max_count_breaker_on, 5);
-        assert_eq!(power_system._max_count_breaker_off, 3);
+        assert_eq!(power_system.max_count_power_on, 3);
+        assert_eq!(power_system.max_count_power_off, 2);
+        assert_eq!(power_system.max_count_breaker_on, 5);
+        assert_eq!(power_system.max_count_breaker_off, 3);
     }
 
     #[test]
@@ -243,23 +241,20 @@ mod tests {
 
         assert_eq!(voltage, 0.0);
         assert_eq!(current, 0.0);
-        assert_eq!(power_system._count_voltage, 1);
-        assert_eq!(power_system._count_current, 0);
+        assert_eq!(power_system.count_voltage, 1);
+        assert_eq!(power_system.count_current, 0);
 
         // Saturate the voltage and current.
-        for _ in 0..(power_system._max_count_power_on + power_system._max_count_breaker_on) {
+        for _ in 0..(power_system.max_count_power_on + power_system.max_count_breaker_on) {
             (voltage, current) = power_system.get_voltage_and_current();
         }
 
-        assert_eq!(voltage, power_system._max_voltage);
-        assert_eq!(current, power_system._max_current);
+        assert_eq!(voltage, power_system.max_voltage);
+        assert_eq!(current, power_system.max_current);
+        assert_eq!(power_system.count_voltage, power_system.max_count_power_on);
         assert_eq!(
-            power_system._count_voltage,
-            power_system._max_count_power_on
-        );
-        assert_eq!(
-            power_system._count_current,
-            power_system._max_count_breaker_on
+            power_system.count_current,
+            power_system.max_count_breaker_on
         );
 
         // Turn off the power and breaker.
@@ -267,14 +262,14 @@ mod tests {
         power_system.is_breaker_on = false;
 
         // Voltage and current should be 0.0 in the final.
-        for _ in 0..(power_system._max_count_power_off + power_system._max_count_breaker_off) {
+        for _ in 0..(power_system.max_count_power_off + power_system.max_count_breaker_off) {
             (voltage, current) = power_system.get_voltage_and_current();
         }
 
         assert_eq!(voltage, 0.0);
         assert_eq!(current, 0.0);
-        assert_eq!(power_system._count_voltage, 0);
-        assert_eq!(power_system._count_current, 0);
+        assert_eq!(power_system.count_voltage, 0);
+        assert_eq!(power_system.count_current, 0);
     }
 
     #[test]
@@ -283,56 +278,53 @@ mod tests {
 
         // Initial voltage should be 0.0 and the count should be 0.
         assert_eq!(power_system.calculate_voltage(), 0.0);
-        assert_eq!(power_system._count_voltage, 0);
+        assert_eq!(power_system.count_voltage, 0);
 
         // Turn on the power.
         power_system.is_power_on = true;
 
         assert_eq!(power_system.calculate_voltage(), 0.0);
-        assert_eq!(power_system._count_voltage, 1);
+        assert_eq!(power_system.count_voltage, 1);
         assert_relative_eq!(
             power_system.calculate_voltage(),
-            power_system._max_voltage / (power_system._max_count_power_on as f64),
+            power_system.max_voltage / (power_system.max_count_power_on as f64),
             epsilon = EPSILON
         );
-        assert_eq!(power_system._count_voltage, 2);
+        assert_eq!(power_system.count_voltage, 2);
 
-        for _ in 0..power_system._max_count_power_on {
+        for _ in 0..power_system.max_count_power_on {
             power_system.calculate_voltage();
         }
 
-        assert_eq!(power_system.calculate_voltage(), power_system._max_voltage);
-        assert_eq!(
-            power_system._count_voltage,
-            power_system._max_count_power_on
-        );
+        assert_eq!(power_system.calculate_voltage(), power_system.max_voltage);
+        assert_eq!(power_system.count_voltage, power_system.max_count_power_on);
 
         // Turn off the power.
         power_system.is_power_on = false;
 
-        assert_eq!(power_system.calculate_voltage(), power_system._max_voltage);
+        assert_eq!(power_system.calculate_voltage(), power_system.max_voltage);
         assert_eq!(
-            power_system._count_voltage,
-            power_system._max_count_power_off - 1
+            power_system.count_voltage,
+            power_system.max_count_power_off - 1
         );
 
         assert_relative_eq!(
             power_system.calculate_voltage(),
-            power_system._max_voltage
-                - (power_system._max_voltage / (power_system._max_count_power_off as f64)),
+            power_system.max_voltage
+                - (power_system.max_voltage / (power_system.max_count_power_off as f64)),
             epsilon = EPSILON
         );
         assert_eq!(
-            power_system._count_voltage,
-            power_system._max_count_power_off - 2
+            power_system.count_voltage,
+            power_system.max_count_power_off - 2
         );
 
-        for _ in 0..power_system._max_count_power_off {
+        for _ in 0..power_system.max_count_power_off {
             power_system.calculate_voltage();
         }
 
         assert_eq!(power_system.calculate_voltage(), 0.0);
-        assert_eq!(power_system._count_voltage, 0);
+        assert_eq!(power_system.count_voltage, 0);
     }
 
     #[test]
@@ -359,59 +351,59 @@ mod tests {
 
         // Initial current should be 0.0 and the count should be 0.
         assert_eq!(power_system.calculate_current(), 0.0);
-        assert_eq!(power_system._count_current, 0);
+        assert_eq!(power_system.count_current, 0);
 
         // Turn on the power and breaker.
         power_system.is_power_on = true;
-        power_system._voltage = power_system._breaker_operating_voltage;
+        power_system.voltage = power_system.breaker_operating_voltage;
 
         power_system.is_breaker_on = true;
 
         assert_eq!(power_system.calculate_current(), 0.0);
-        assert_eq!(power_system._count_current, 1);
+        assert_eq!(power_system.count_current, 1);
         assert_relative_eq!(
             power_system.calculate_current(),
-            power_system._max_current / (power_system._max_count_breaker_on as f64),
+            power_system.max_current / (power_system.max_count_breaker_on as f64),
             epsilon = EPSILON
         );
-        assert_eq!(power_system._count_current, 2);
+        assert_eq!(power_system.count_current, 2);
 
-        for _ in 0..power_system._max_count_breaker_on {
+        for _ in 0..power_system.max_count_breaker_on {
             power_system.calculate_current();
         }
 
-        assert_eq!(power_system.calculate_current(), power_system._max_current);
+        assert_eq!(power_system.calculate_current(), power_system.max_current);
         assert_eq!(
-            power_system._count_current,
-            power_system._max_count_breaker_on
+            power_system.count_current,
+            power_system.max_count_breaker_on
         );
 
         // Turn off the breaker.
         power_system.is_breaker_on = false;
 
-        assert_eq!(power_system.calculate_current(), power_system._max_current);
+        assert_eq!(power_system.calculate_current(), power_system.max_current);
         assert_eq!(
-            power_system._count_current,
-            power_system._max_count_breaker_off - 1
+            power_system.count_current,
+            power_system.max_count_breaker_off - 1
         );
 
         assert_relative_eq!(
             power_system.calculate_current(),
-            power_system._max_current
-                - (power_system._max_current / (power_system._max_count_breaker_off as f64)),
+            power_system.max_current
+                - (power_system.max_current / (power_system.max_count_breaker_off as f64)),
             epsilon = EPSILON
         );
         assert_eq!(
-            power_system._count_current,
-            power_system._max_count_breaker_off - 2
+            power_system.count_current,
+            power_system.max_count_breaker_off - 2
         );
 
-        for _ in 0..power_system._max_count_breaker_off {
+        for _ in 0..power_system.max_count_breaker_off {
             power_system.calculate_current();
         }
 
         assert_eq!(power_system.calculate_current(), 0.0);
-        assert_eq!(power_system._count_current, 0);
+        assert_eq!(power_system.count_current, 0);
     }
 
     #[test]
@@ -427,7 +419,7 @@ mod tests {
         assert!(!power_system.is_breaker_charging());
 
         // Set the voltage to the operating voltage.
-        power_system._voltage = power_system._breaker_operating_voltage;
+        power_system.voltage = power_system.breaker_operating_voltage;
 
         assert!(power_system.is_breaker_charging());
     }
@@ -446,8 +438,8 @@ mod tests {
 
         // Set the voltage to the operating voltage and the current to the
         // half of the maximum.
-        power_system._voltage = power_system._breaker_operating_voltage;
-        power_system._current = power_system._max_current / 2.0;
+        power_system.voltage = power_system.breaker_operating_voltage;
+        power_system.current = power_system.max_current / 2.0;
 
         assert!(power_system.is_breaker_enabled());
     }

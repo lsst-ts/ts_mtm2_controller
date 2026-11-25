@@ -50,22 +50,22 @@ pub struct PowerSystem {
     // Sub-power system
     pub subsystem: HashMap<PowerType, SubPowerSystem>,
     // Actions to apply to the hardware
-    _actions: Vec<(DigitalOutput, DigitalOutputStatus)>,
+    actions: Vec<(DigitalOutput, DigitalOutputStatus)>,
     // Events to publish
     pub event_queue: EventQueue,
     // Has the power supply fault or not.
-    _has_fault_power_supply: bool,
+    has_fault_power_supply: bool,
     // Has the interlock fault or not.
-    _has_fault_interlock: bool,
+    has_fault_interlock: bool,
     // Power command status
-    _command_status: HashMap<PowerType, Option<PowerCommandStatus>>,
+    command_status: HashMap<PowerType, Option<PowerCommandStatus>>,
     // Power command result
-    _command_result: HashMap<PowerType, Option<Value>>,
+    command_result: HashMap<PowerType, Option<Value>>,
     // Sum of the breaker bit value of digital input for the communication
     // power.
-    _sum_breaker_bit_value_communication: u32,
+    sum_breaker_bit_value_communication: u32,
     // Sum of the breaker bit value of digital input for the motor power.
-    _sum_breaker_bit_value_motor: u32,
+    sum_breaker_bit_value_motor: u32,
 }
 
 impl PowerSystem {
@@ -106,26 +106,26 @@ impl PowerSystem {
 
             config: config_power,
 
-            _actions: Vec::new(),
+            actions: Vec::new(),
 
             event_queue: EventQueue::new(),
 
-            _has_fault_power_supply: false,
-            _has_fault_interlock: false,
+            has_fault_power_supply: false,
+            has_fault_interlock: false,
 
-            _command_status: HashMap::from([
+            command_status: HashMap::from([
                 (PowerType::Motor, None),
                 (PowerType::Communication, None),
             ]),
-            _command_result: HashMap::from([
+            command_result: HashMap::from([
                 (PowerType::Motor, None),
                 (PowerType::Communication, None),
             ]),
 
-            _sum_breaker_bit_value_communication: Self::get_sum_breaker_bit_value(
+            sum_breaker_bit_value_communication: Self::get_sum_breaker_bit_value(
                 PowerType::Communication,
             ),
-            _sum_breaker_bit_value_motor: Self::get_sum_breaker_bit_value(PowerType::Motor),
+            sum_breaker_bit_value_motor: Self::get_sum_breaker_bit_value(PowerType::Motor),
         }
     }
 
@@ -154,7 +154,7 @@ impl PowerSystem {
     /// # Returns
     /// True if there are actions to apply, false otherwise.
     pub fn has_actions(&self) -> bool {
-        !self._actions.is_empty()
+        !self.actions.is_empty()
     }
 
     /// Get the actions to apply to the hardware and clear the internal actions.
@@ -162,8 +162,8 @@ impl PowerSystem {
     /// # Returns
     /// Actions.
     pub fn get_actions_and_clear(&mut self) -> Vec<(DigitalOutput, DigitalOutputStatus)> {
-        let actions = self._actions.clone();
-        self._actions.clear();
+        let actions = self.actions.clone();
+        self.actions.clear();
 
         actions
     }
@@ -182,7 +182,7 @@ impl PowerSystem {
         sequence_id: i64,
     ) -> Option<PowerSystemState> {
         // Fail the command if there is the power supply fault.
-        if self._has_fault_power_supply {
+        if self.has_fault_power_supply {
             error!(
                 "Cannot power on the {:?} power system if there is the power supply error.",
                 power_type
@@ -193,7 +193,7 @@ impl PowerSystem {
 
         // If there is the ongoing power command, reject the new power
         // command.
-        if self._command_status[&power_type].is_some() {
+        if self.command_status[&power_type].is_some() {
             error!(
                 "Cannot power on the {:?} power system if there is the ongoing power command.",
                 power_type
@@ -204,7 +204,7 @@ impl PowerSystem {
 
         // Return the current state if the power is already on
         if self.is_powered_on(power_type) {
-            self._command_result.insert(
+            self.command_result.insert(
                 power_type,
                 Some(acknowledge_command(CommandStatus::Success, sequence_id)),
             );
@@ -212,7 +212,7 @@ impl PowerSystem {
         }
 
         // Track the power command status
-        self._command_status.insert(
+        self.command_status.insert(
             power_type,
             Some(PowerCommandStatus {
                 sequence_id,
@@ -232,7 +232,7 @@ impl PowerSystem {
             return None;
         }
 
-        self._actions.append(&mut actions);
+        self.actions.append(&mut actions);
 
         // Add an event
         self.event_queue
@@ -277,7 +277,7 @@ impl PowerSystem {
     ) -> Option<PowerSystemState> {
         // If there is the ongoing power-off command, reject the new power-off
         // command.
-        if let Some(command_status) = &self._command_status[&power_type] {
+        if let Some(command_status) = &self.command_status[&power_type] {
             if !command_status.is_power_on {
                 error!(
                     "Cannot power off the {:?} power system if there is the ongoing power-off command.",
@@ -290,7 +290,7 @@ impl PowerSystem {
 
         // Return the current state if the power is already off
         if self.is_powered_off(power_type) {
-            self._command_result.insert(
+            self.command_result.insert(
                 power_type,
                 Some(acknowledge_command(CommandStatus::Success, sequence_id)),
             );
@@ -299,7 +299,7 @@ impl PowerSystem {
 
         // Track the power command status. Note we can power off the system even
         // there is an ongoing power-on command for the same power type.
-        self._command_status.insert(
+        self.command_status.insert(
             power_type,
             Some(PowerCommandStatus {
                 sequence_id,
@@ -319,7 +319,7 @@ impl PowerSystem {
             return None;
         }
 
-        self._actions.append(&mut actions);
+        self.actions.append(&mut actions);
 
         // Add an event
         self.event_queue
@@ -364,7 +364,7 @@ impl PowerSystem {
     ) -> Option<PowerSystemState> {
         // If there is the ongoing power command, reject the new power
         // command.
-        if self._command_status[&power_type].is_some() {
+        if self.command_status[&power_type].is_some() {
             error!(
                 "Cannot reset breakers for {:?} power system if there is the ongoing power command.",
                 power_type
@@ -384,7 +384,7 @@ impl PowerSystem {
         }
 
         // Track the power command status
-        self._command_status.insert(
+        self.command_status.insert(
             power_type,
             Some(PowerCommandStatus {
                 sequence_id,
@@ -404,7 +404,7 @@ impl PowerSystem {
             return None;
         }
 
-        self._actions.append(&mut actions);
+        self.actions.append(&mut actions);
 
         // Add an event
         self.event_queue
@@ -428,8 +428,8 @@ impl PowerSystem {
                 digital_output,
             );
 
-        self._has_fault_power_supply = has_fault_power_supply_load_share || has_fault_power_health;
-        self._has_fault_interlock = has_fault_interlock;
+        self.has_fault_power_supply = has_fault_power_supply_load_share || has_fault_power_health;
+        self.has_fault_interlock = has_fault_interlock;
     }
 
     /// Transition the state of the power system. This function should be
@@ -465,7 +465,7 @@ impl PowerSystem {
                 voltage,
                 digital_output,
                 digital_input,
-                self._has_fault_interlock,
+                self.has_fault_interlock,
             );
 
             is_power_on = sub_power_system.is_power_on;
@@ -473,7 +473,7 @@ impl PowerSystem {
         }
 
         // Apply the actions to the hardware
-        self._actions.append(&mut actions);
+        self.actions.append(&mut actions);
 
         // Add an event
         if is_state_changed {
@@ -488,7 +488,7 @@ impl PowerSystem {
             // final result, update the related command result.
             let mut command_result = Value::Null;
             if (state == PowerSystemState::PoweredOn) || (state == PowerSystemState::PoweredOff) {
-                if let Some(current_command_status) = &self._command_status[&power_type] {
+                if let Some(current_command_status) = &self.command_status[&power_type] {
                     // We only need to check the power command status with
                     // is_power_on=true here. If this field is false, it
                     // will always work.
@@ -507,9 +507,8 @@ impl PowerSystem {
             }
 
             if !command_result.is_null() {
-                self._command_result
-                    .insert(power_type, Some(command_result));
-                self._command_status.insert(power_type, None);
+                self.command_result.insert(power_type, Some(command_result));
+                self.command_status.insert(power_type, None);
             }
         }
 
@@ -521,9 +520,9 @@ impl PowerSystem {
     /// # Returns
     /// Any command result.
     pub fn get_any_command_result(&mut self) -> Option<Value> {
-        if self._command_result[&PowerType::Motor].is_some() {
+        if self.command_result[&PowerType::Motor].is_some() {
             return self.get_command_result(PowerType::Motor);
-        } else if self._command_result[&PowerType::Communication].is_some() {
+        } else if self.command_result[&PowerType::Communication].is_some() {
             return self.get_command_result(PowerType::Communication);
         }
 
@@ -538,7 +537,7 @@ impl PowerSystem {
     /// # Returns
     /// The command result.
     fn get_command_result(&mut self, power_type: PowerType) -> Option<Value> {
-        self._command_result
+        self.command_result
             .get_mut(&power_type)
             .and_then(|result| result.take())
     }
@@ -548,7 +547,7 @@ impl PowerSystem {
     /// # Returns
     /// True if there is a command result, false otherwise.
     pub fn has_command_result(&self) -> bool {
-        self._command_result.values().any(|result| result.is_some())
+        self.command_result.values().any(|result| result.is_some())
     }
 
     /// Process the telemetry data.
@@ -581,12 +580,12 @@ impl PowerSystem {
         let breaker_operating_voltage = self.config.breaker_operating_voltage;
         if processed_telemetry.power_processed["commVoltage"] < breaker_operating_voltage {
             // Communication breakers
-            digital_input |= self._sum_breaker_bit_value_communication;
+            digital_input |= self.sum_breaker_bit_value_communication;
         }
 
         if processed_telemetry.power_processed["motorVoltage"] < breaker_operating_voltage {
             // Motor breakers
-            digital_input |= self._sum_breaker_bit_value_motor;
+            digital_input |= self.sum_breaker_bit_value_motor;
         }
 
         processed_telemetry.digital_input = digital_input;
@@ -704,7 +703,7 @@ mod tests {
         let mut power_system = create_power_system().0;
         assert!(!power_system.has_actions());
 
-        power_system._actions.push((
+        power_system.actions.push((
             DigitalOutput::MotorPower,
             DigitalOutputStatus::BinaryHighLevel,
         ));
@@ -716,7 +715,7 @@ mod tests {
     fn test_get_actions_and_clear() {
         let mut power_system = create_power_system().0;
 
-        power_system._actions.push((
+        power_system.actions.push((
             DigitalOutput::MotorPower,
             DigitalOutputStatus::BinaryHighLevel,
         ));
@@ -743,9 +742,9 @@ mod tests {
             Some(PowerSystemState::PoweringOn)
         );
         assert!(power_system.subsystem[&PowerType::Motor].is_power_on);
-        assert!(power_system._command_status[&PowerType::Motor].is_some());
+        assert!(power_system.command_status[&PowerType::Motor].is_some());
         assert!(
-            power_system._command_status[&PowerType::Motor]
+            power_system.command_status[&PowerType::Motor]
                 .as_ref()
                 .unwrap()
                 .is_power_on
@@ -793,12 +792,12 @@ mod tests {
         let mut power_system = create_power_system().0;
 
         // Has the power supply error
-        power_system._has_fault_power_supply = true;
+        power_system.has_fault_power_supply = true;
 
         assert!(power_system.power_on(PowerType::Motor, 1).is_none());
 
         // Has the ongoing power command
-        power_system._has_fault_power_supply = false;
+        power_system.has_fault_power_supply = false;
 
         assert_eq!(
             power_system.power_on(PowerType::Motor, 1),
@@ -816,11 +815,11 @@ mod tests {
         assert_eq!(power_system.get_any_command_result(), None);
 
         // Has the command results
-        power_system._command_result.insert(
+        power_system.command_result.insert(
             PowerType::Motor,
             Some(acknowledge_command(CommandStatus::Success, 1)),
         );
-        power_system._command_result.insert(
+        power_system.command_result.insert(
             PowerType::Communication,
             Some(acknowledge_command(CommandStatus::Success, 2)),
         );
@@ -845,7 +844,7 @@ mod tests {
         assert_eq!(power_system.get_any_command_result(), None);
 
         // Has the command result
-        power_system._command_result.insert(
+        power_system.command_result.insert(
             PowerType::Communication,
             Some(acknowledge_command(CommandStatus::Success, 1)),
         );
@@ -855,7 +854,7 @@ mod tests {
             Some(acknowledge_command(CommandStatus::Success, 1))
         );
 
-        assert!(power_system._command_result[&PowerType::Communication].is_none());
+        assert!(power_system.command_result[&PowerType::Communication].is_none());
     }
 
     #[test]
@@ -866,7 +865,7 @@ mod tests {
         assert!(!power_system.has_command_result());
 
         // Has the command result
-        power_system._command_result.insert(
+        power_system.command_result.insert(
             PowerType::Communication,
             Some(acknowledge_command(CommandStatus::Success, 1)),
         );
@@ -905,7 +904,7 @@ mod tests {
         let (mut power_system, mut plant) = create_power_system();
 
         power_system.power_on(PowerType::Motor, 1);
-        assert!(power_system._command_status[&PowerType::Motor].is_some());
+        assert!(power_system.command_status[&PowerType::Motor].is_some());
 
         // First time to power off the system
         assert_eq!(
@@ -913,9 +912,9 @@ mod tests {
             Some(PowerSystemState::PoweringOff)
         );
         assert!(!power_system.subsystem[&PowerType::Motor].is_power_on);
-        assert!(power_system._command_status[&PowerType::Motor].is_some());
+        assert!(power_system.command_status[&PowerType::Motor].is_some());
         assert!(
-            !power_system._command_status[&PowerType::Motor]
+            !power_system.command_status[&PowerType::Motor]
                 .as_ref()
                 .unwrap()
                 .is_power_on
@@ -1072,8 +1071,8 @@ mod tests {
             TEST_DIGITAL_INPUT_POWER_COMM_MOTOR,
         );
 
-        assert!(!power_system._has_fault_power_supply);
-        assert!(!power_system._has_fault_interlock);
+        assert!(!power_system.has_fault_power_supply);
+        assert!(!power_system.has_fault_interlock);
 
         // Has the interlock error
         power_system.check_power_supply_error(
@@ -1083,8 +1082,8 @@ mod tests {
                 - DigitalInput::PowerSupplyDC1OK.bit_value(),
         );
 
-        assert!(power_system._has_fault_power_supply);
-        assert!(power_system._has_fault_interlock);
+        assert!(power_system.has_fault_power_supply);
+        assert!(power_system.has_fault_interlock);
     }
 
     #[test]
@@ -1138,8 +1137,8 @@ mod tests {
         assert_eq!(
             telemetry.digital_input,
             digital_input
-                | power_system._sum_breaker_bit_value_communication
-                | power_system._sum_breaker_bit_value_motor
+                | power_system.sum_breaker_bit_value_communication
+                | power_system.sum_breaker_bit_value_motor
         );
     }
 }
