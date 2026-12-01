@@ -26,7 +26,7 @@ use std::time::Duration;
 
 use crate::constants::BOUND_SYNC_CHANNEL;
 use crate::utility::{get_message_name, is_telemetry};
-use ts_control_utils::tcp_server::TcpServer;
+use ts_control_utils::{tcp_client_server_common::TcpClientServerCommon, tcp_server::TcpServer};
 
 pub struct TelemetryServer {
     // Sender of the messages to the TCP/IP.

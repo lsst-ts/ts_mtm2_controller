@@ -20,7 +20,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 use crate::constants::NUM_ILC_CHANNEL;
-use crate::utility::get_f32_values_from_u8_array;
+use ts_control_utils::utility::get_values_from_u8_array;
 
 #[derive(Debug, PartialEq)]
 pub struct CalibrationData {
@@ -50,13 +50,13 @@ impl CalibrationData {
         }
 
         Some(Self {
-            gains: get_f32_values_from_u8_array::<NUM_ILC_CHANNEL>(
+            gains: get_values_from_u8_array::<f32, NUM_ILC_CHANNEL>(
                 &frame[0..(BYTES_PER_F32 * NUM_ILC_CHANNEL)],
             )?,
-            offsets: get_f32_values_from_u8_array::<NUM_ILC_CHANNEL>(
+            offsets: get_values_from_u8_array::<f32, NUM_ILC_CHANNEL>(
                 &frame[(BYTES_PER_F32 * NUM_ILC_CHANNEL)..(BYTES_PER_F32 * NUM_ILC_CHANNEL * 2)],
             )?,
-            sensitivities: get_f32_values_from_u8_array::<NUM_ILC_CHANNEL>(
+            sensitivities: get_values_from_u8_array::<f32, NUM_ILC_CHANNEL>(
                 &frame
                     [(BYTES_PER_F32 * NUM_ILC_CHANNEL * 2)..(BYTES_PER_F32 * NUM_ILC_CHANNEL * 3)],
             )?,
