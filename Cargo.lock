@@ -1759,11 +1759,12 @@ dependencies = [
 
 [[package]]
 name = "ts_control_utils"
-version = "0.1.0"
-source = "git+https://github.com/lsst-ts/ts_control_utils.git?branch=develop#64047232bf97bda0e8cab7aa7af123392a008aef"
+version = "0.2.0"
+source = "git+https://github.com/lsst-ts/ts_control_utils.git?branch=tickets%2FSSW-3236#9b3f4a340fae65c132a0847d58499143445b6fa8"
 dependencies = [
  "approx",
  "config",
+ "crc",
  "log",
  "num-traits",
  "serde_json",

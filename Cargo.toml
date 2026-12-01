@@ -15,7 +15,7 @@ fpga = ["dep:nifpga-dll"]
 realtime = ["dep:libc"]
 
 [dependencies]
-ts_control_utils = { git = "https://github.com/lsst-ts/ts_control_utils.git", branch = "develop" }
+ts_control_utils = { git = "https://github.com/lsst-ts/ts_control_utils.git", branch = "tickets/SSW-3236" }
 nifpga-dll = { version = "0.4.0", optional = true }
 libc = { version = "0.2.186", optional = true}
 approx = "0.5"
