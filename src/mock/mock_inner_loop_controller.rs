@@ -35,6 +35,8 @@ use crate::mock::mock_constants::{
     MOCK_ILC_GAIN, MOCK_ILC_OFFSET, MOCK_ILC_SCAN_RATE, MOCK_ILC_SENSITIVITY,
 };
 
+use ts_control_utils::utility::calculate_modbus_crc_and_update_frame;
+
 // Mock data structure to hold the actuator status.
 pub struct MockData {
     // Current status.
@@ -122,7 +124,7 @@ impl MockInnerLoopController {
         // function code.
         let address = frame_request[0];
         let mut frame_error = vec![address, MOCK_CODE_ILC_ERROR, MOCK_CODE_ILC_EXCEPTION, 0, 0];
-        InnerLoopController::calculate_crc_and_update_frame(&self.crc, &mut frame_error);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame_error);
 
         // Check the address. Valid individual address is 1-247. The 248 is
         // reserved for the broadcast.
@@ -184,7 +186,7 @@ impl MockInnerLoopController {
         frame[1] = function_code;
         frame[2..4].copy_from_slice(&InnerLoopController::get_mode_value(self.mode).to_be_bytes());
 
-        InnerLoopController::calculate_crc_and_update_frame(&self.crc, &mut frame);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame);
 
         frame
     }
@@ -239,7 +241,7 @@ impl MockInnerLoopController {
         frame_response[3..7].copy_from_slice(&self.data.encoder_count.to_be_bytes());
         frame_response[7..11].copy_from_slice(&self.data.force.to_be_bytes());
 
-        InnerLoopController::calculate_crc_and_update_frame(&self.crc, &mut frame_response);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame_response);
 
         frame_response
     }
@@ -262,7 +264,7 @@ impl MockInnerLoopController {
                 .copy_from_slice(&value.to_be_bytes());
         }
 
-        InnerLoopController::calculate_crc_and_update_frame(&self.crc, &mut frame_response);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame_response);
 
         frame_response
     }
@@ -282,7 +284,7 @@ impl MockInnerLoopController {
 
         frame_response[2..(15 + name_bytes)].copy_from_slice(&self.server_identifier.to_frame());
 
-        InnerLoopController::calculate_crc_and_update_frame(&self.crc, &mut frame_response);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame_response);
 
         frame_response
     }
@@ -304,7 +306,7 @@ impl MockInnerLoopController {
         // zero.
         frame_response[2] = InnerLoopController::get_mode_value(self.mode) as u8;
 
-        InnerLoopController::calculate_crc_and_update_frame(&self.crc, &mut frame_response);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame_response);
 
         frame_response
     }
@@ -329,7 +331,7 @@ impl MockInnerLoopController {
 
         frame_response[2] = self.scan_rate;
 
-        InnerLoopController::calculate_crc_and_update_frame(&self.crc, &mut frame_response);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame_response);
 
         frame_response
     }
@@ -378,7 +380,7 @@ impl MockInnerLoopController {
         frame_response[0] = frame_request[0];
         frame_response[1] = frame_request[1];
 
-        InnerLoopController::calculate_crc_and_update_frame(&self.crc, &mut frame_response);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame_response);
 
         frame_response
     }
@@ -414,7 +416,7 @@ impl MockInnerLoopController {
         // Backup calibration data (same as main calibration data)
         frame_response[50..98].copy_from_slice(&self.calibration_data.to_frame());
 
-        InnerLoopController::calculate_crc_and_update_frame(&self.crc, &mut frame_response);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame_response);
 
         frame_response
     }
