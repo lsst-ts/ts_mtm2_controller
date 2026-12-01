@@ -51,6 +51,11 @@ pub fn run(
     is_simulation_mode: bool,
     logger_handle: Option<LoggerHandle>,
 ) {
+    // Logger handle. Keep it alive until the very end of the program, because
+    // it shuts down the logger when its dropped! See the document of
+    // flexi_logger for more details.
+    let _logger_handle = logger_handle;
+
     // Log the running mode
     let mode = if is_simulation_mode {
         "simulation mode"
@@ -85,7 +90,6 @@ pub fn run(
         final_port_telemetry_gui,
         final_port_command_csc,
         final_port_telemetry_csc,
-        logger_handle,
     );
 
     // Register the signals that stop the application

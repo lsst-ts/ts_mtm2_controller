@@ -19,7 +19,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use flexi_logger::LoggerHandle;
 use log::{debug, error, info};
 use serde_json::Value;
 use std::{
@@ -120,9 +119,6 @@ pub struct Model {
     // is full, which will cause the test to fail. This flag is used to prevent
     // publishing telemetry in such cases.
     stop_publish_telemetry: bool,
-    // Logger handle. Kept alive to maintain the logger instance; never read.
-    #[allow(dead_code)]
-    logger_handle: Option<LoggerHandle>,
 }
 
 impl Model {
@@ -135,7 +131,6 @@ impl Model {
     /// * `port_telemetry_gui` - Telemetry port for the GUI.
     /// * `port_command_csc` - Command port for the CSC.
     /// * `port_telemetry_csc` - Telemetry port for the CSC.
-    /// * `logger_handle` - Logger handle.
     ///
     /// # Returns
     /// A new model.
@@ -146,7 +141,6 @@ impl Model {
         port_telemetry_gui: i32,
         port_command_csc: i32,
         port_telemetry_csc: i32,
-        logger_handle: Option<LoggerHandle>,
     ) -> Self {
         let config_file = Path::new("config/parameters_app.yaml");
         let stop = Arc::new(AtomicBool::new(false));
@@ -193,8 +187,6 @@ impl Model {
             handles: Vec::new(),
 
             stop_publish_telemetry: false,
-
-            logger_handle,
         }
     }
 
@@ -815,7 +807,7 @@ impl Model {
     ///
     /// # Arguments
     /// * `controller` - Controller.
-    /// * `commands` - Commands.
+    /// * `all_commands` - All commands.
     /// * `controller_command_schema` - Controller's command schema.
     /// * `message` - Message.
     /// * `source` - Commander.
@@ -1123,7 +1115,7 @@ impl Model {
     /// Publish the events.
     ///
     /// # Arguments
-    /// * `messages` - Messages.
+    /// * `events` - Events.
     ///
     /// # Returns
     /// Did the publishment or not.
@@ -1243,7 +1235,7 @@ mod tests {
     const MAX_TIMEOUT: u64 = 200;
 
     fn create_model() -> Model {
-        let mut model = Model::new(true, LOCAL_HOST, 0, 0, 0, 0, None);
+        let mut model = Model::new(true, LOCAL_HOST, 0, 0, 0, 0);
 
         model.controller.status.digital_input = TEST_DIGITAL_INPUT_NO_POWER;
         model.controller.status.digital_output = TEST_DIGITAL_OUTPUT_NO_POWER;
