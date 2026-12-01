@@ -186,6 +186,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ddb117e43bbf7dacf0a4190fef4d345b9bad68dfc649cb349e7d17d28428e51"
 dependencies = [
  "clap_builder",
+ "clap_derive",
 ]
 
 [[package]]
@@ -198,6 +199,18 @@ dependencies = [
  "anstyle",
  "clap_lex",
  "strsim",
+]
+
+[[package]]
+name = "clap_derive"
+version = "4.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f2ce8604710f6733aa641a2b3731eaa1e8b3d9973d5e3565da11800813f997a9"
+dependencies = [
+ "heck",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.118",
 ]
 
 [[package]]
@@ -1330,7 +1343,7 @@ dependencies = [
 
 [[package]]
 name = "run_m2"
-version = "0.5.11"
+version = "0.5.12"
 dependencies = [
  "approx",
  "chrono",
@@ -1759,11 +1772,12 @@ dependencies = [
 
 [[package]]
 name = "ts_control_utils"
-version = "0.1.0"
-source = "git+https://github.com/lsst-ts/ts_control_utils.git?branch=develop#64047232bf97bda0e8cab7aa7af123392a008aef"
+version = "0.2.0"
+source = "git+https://github.com/lsst-ts/ts_control_utils.git?branch=tickets%2FSSW-3236#48a0b8f3b21ba8448793824d48e189ee65b61892"
 dependencies = [
  "approx",
  "config",
+ "crc",
  "log",
  "num-traits",
  "serde_json",
