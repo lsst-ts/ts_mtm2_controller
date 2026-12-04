@@ -6,9 +6,11 @@ build = "build.rs"
 
 [profile.dev]
 opt-level = 0
+panic = 'abort'
 
 [profile.release]
 opt-level = 3
+panic = 'abort'
 
 [features]
 fpga = ["dep:nifpga-dll"]
