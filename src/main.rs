@@ -19,14 +19,17 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use clap::{value_parser, Arg, ArgAction, Command};
+use clap::Parser;
 use flexi_logger::{
     Age, Cleanup, Criterion, DeferredNow, Duplicate, FileSpec, Logger, LoggerHandle, Naming,
     WriteMode,
 };
-use log::{info, Record};
+use log::{error, info, logger, Record};
 use std::io::Write;
+use std::panic::set_hook;
 use std::path::Path;
+use std::thread::sleep;
+use std::time::Duration;
 
 use run_m2::application;
 use ts_control_utils::utility::get_parameter;
@@ -40,38 +43,33 @@ use std::io::Error;
 #[cfg(feature = "realtime")]
 use log::error;
 
+#[derive(Parser, Debug)]
+#[command(name = "control system", about = "M2 mirror control system.")]
+struct Cli {
+    /// GUI command port to override the configuration file (0 = no override).
+    #[arg(long, default_value_t = 0)]
+    gui_command_port: i32,
+
+    /// GUI telemetry port to override the configuration file (0 = no override).
+    #[arg(long, default_value_t = 0)]
+    gui_telemetry_port: i32,
+
+    /// CSC command port to override the configuration file (0 = no override).
+    #[arg(long, default_value_t = 0)]
+    csc_command_port: i32,
+
+    /// CSC telemetry port to override the configuration file (0 = no override).
+    #[arg(long, default_value_t = 0)]
+    csc_telemetry_port: i32,
+
+    /// Run the simulation mode.
+    #[arg(short, long)]
+    simulate: bool,
+}
+
 fn main() {
     // Parse the command line arguments
-    let matches = Command::new("control system")
-        .about("M2 mirror control system.")
-        .arg(
-            Arg::new("ports")
-                .short('p')
-                .long("ports")
-                .value_names(["GUI command port", "GUI telemetry port", "CSC command port", "CSC telemetry port"])
-                .help("Command and telemetry ports to override the configuration file. Default is 0, which means no override.")
-                .number_of_values(4)
-                .default_values(["0", "0", "0", "0"])
-                .value_parser(value_parser!(i32)),
-        )
-        .arg(
-            Arg::new("simulate")
-                .short('s')
-                .long("simulate")
-                .action(ArgAction::SetTrue)
-                .help("Run the simulation mode"),
-        )
-        .get_matches();
-
-    // Check the ports
-    let ports: Vec<i32> = matches
-        .get_many("ports")
-        .expect("There should be four ports.")
-        .copied()
-        .collect();
-
-    // Check the simulation mode
-    let is_simulation_mode = matches.get_flag("simulate");
+    let cli = Cli::parse();
 
     // Initiate the logger
     let config_file = Path::new("config/parameters_app.yaml");
@@ -87,25 +85,33 @@ fn main() {
         info!("Log level: {}.", level_filter);
     }
 
+    // Capture panics and log them before exiting
+    set_hook(Box::new(|panic_info| {
+        error!("Application panicked: {}", panic_info);
+
+        logger().flush();
+
+        // Sleep some time for the background logging thread to drain
+        sleep(Duration::from_millis(100));
+    }));
+
     // Lock memory to prevent latency spikes from paging
     #[cfg(feature = "realtime")]
     {
         unsafe {
             if mlockall(MCL_CURRENT | MCL_FUTURE) != 0 {
-                let message = format!("Failed to lock the memory: {}.", Error::last_os_error());
-                error!("{}", message);
-                panic!("{}", message);
+                panic!("Failed to lock the memory: {}.", Error::last_os_error());
             }
         }
     }
 
     // Run the application
     application::run(
-        ports[0],
-        ports[1],
-        ports[2],
-        ports[3],
-        is_simulation_mode,
+        cli.gui_command_port,
+        cli.gui_telemetry_port,
+        cli.csc_command_port,
+        cli.csc_telemetry_port,
+        cli.simulate,
         Some(logger_handle),
     );
 }
