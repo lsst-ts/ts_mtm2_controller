@@ -143,46 +143,37 @@ impl Model {
         port_telemetry_csc: i32,
     ) -> Self {
         let config_file = Path::new("config/parameters_app.yaml");
-        let stop = Arc::new(AtomicBool::new(false));
 
         let lut: String = get_parameter(config_file, "lut");
         info!("The look-up table of the {lut} is loaded.");
-
-        let commands = Self::create_commands();
-
-        let mut ports = HashMap::new();
-        ports.insert("gui_command".to_string(), port_command_gui);
-        ports.insert("gui_telemetry".to_string(), port_telemetry_gui);
-        ports.insert("csc_command".to_string(), port_command_csc);
-        ports.insert("csc_telemetry".to_string(), port_telemetry_csc);
-
-        let mut receivers_from_tcp = HashMap::new();
-        receivers_from_tcp.insert(Commander::GUI, None);
-        receivers_from_tcp.insert(Commander::CSC, None);
-
-        let mut senders_to_tcp = HashMap::new();
-        senders_to_tcp.insert(Commander::GUI, (None, None));
-        senders_to_tcp.insert(Commander::CSC, (None, None));
 
         let (sender_to_model, receiver_to_model) = sync_channel(BOUND_SYNC_CHANNEL);
 
         Self {
             controller: Controller::new(Path::new(&format!("config/lut/{lut}"))),
             controller_command_schema: Self::create_controller_command_schema(),
-            commands,
+            commands: Self::create_commands(),
             is_simulation_mode,
             telemetry_digit: get_parameter(config_file, "telemetry_digit"),
 
             host: host.to_string(),
-            ports,
-            receivers_from_tcp,
+            ports: HashMap::from([
+                (String::from("gui_command"), port_command_gui),
+                (String::from("gui_telemetry"), port_telemetry_gui),
+                (String::from("csc_command"), port_command_csc),
+                (String::from("csc_telemetry"), port_telemetry_csc),
+            ]),
+            receivers_from_tcp: HashMap::from([(Commander::GUI, None), (Commander::CSC, None)]),
             receiver_to_model,
-            senders_to_tcp,
+            senders_to_tcp: HashMap::from([
+                (Commander::GUI, (None, None)),
+                (Commander::CSC, (None, None)),
+            ]),
             sender_to_telemetry_file_process: None,
 
             sender_to_model: Some(sender_to_model),
 
-            stop,
+            stop: Arc::new(AtomicBool::new(false)),
 
             handles: Vec::new(),
 
@@ -228,20 +219,18 @@ impl Model {
             CommandMoveActuators.name().to_string(),
         ];
 
-        let controller_command_schema = Self::create_controller_command_schema();
-        let commands_controller = controller_command_schema
+        let commands_controller = Self::create_controller_command_schema()
             .commands
             .iter()
             .map(|command| command.name().to_string())
             .collect();
 
-        let mut commands = HashMap::new();
-        commands.insert("data_acquisition".to_string(), commands_data_acquisition);
-        commands.insert("power".to_string(), commands_power);
-        commands.insert("control_loop".to_string(), commands_control_loop);
-        commands.insert("controller".to_string(), commands_controller);
-
-        commands
+        HashMap::from([
+            (String::from("data_acquisition"), commands_data_acquisition),
+            (String::from("power"), commands_power),
+            (String::from("control_loop"), commands_control_loop),
+            (String::from("controller"), commands_controller),
+        ])
     }
 
     /// Create the controller's command schema.
@@ -278,22 +267,26 @@ impl Model {
     }
 
     /// Run the processes.
-    pub fn run_processes(&mut self) {
+    ///
+    /// # Returns
+    /// Result indicating success or failure. If an error occurs, returns an
+    /// Err with the error message.
+    pub fn run_processes(&mut self) -> Result<(), String> {
         self.run_command_telemetry_server();
 
         let (sender_to_daq, receiver_to_daq) =
             DataAcquisitionProcess::create_sender_and_receiver_to_data_acquisition();
         self.controller.sender_to_daq = Some(sender_to_daq.clone());
 
-        let sender_telemetry_to_control_loop = self.run_control_loop(&sender_to_daq);
-        let sender_telemetry_to_power = self.run_power_system(&sender_to_daq);
+        let sender_telemetry_to_control_loop = self.run_control_loop(&sender_to_daq)?;
+        let sender_telemetry_to_power = self.run_power_system(&sender_to_daq)?;
 
         self.run_data_acquisition(
             &sender_telemetry_to_control_loop,
             &sender_telemetry_to_power,
             sender_to_daq,
             receiver_to_daq,
-        );
+        )?;
 
         self.sender_to_telemetry_file_process = self.run_telemetry_file_process(None);
 
@@ -301,6 +294,8 @@ impl Model {
         // wakes up when all the senders are dropped once we stop the
         // application.
         self.sender_to_model = None;
+
+        Ok(())
     }
 
     /// Run the command and telemetry servers.
@@ -456,11 +451,12 @@ impl Model {
     /// * `sender_to_daq` - The sender to the data acquisition.
     ///
     /// # Returns
-    /// The telemetry sender.
+    /// If successful, returns the telemetry sender to the control loop.
+    /// Otherwise, returns an error message.
     fn run_control_loop(
         &mut self,
         sender_to_daq: &SyncSender<Value>,
-    ) -> SyncSender<TelemetryControlLoop> {
+    ) -> Result<SyncSender<TelemetryControlLoop>, String> {
         // Read the configuration file
         let config_file = Path::new("config/parameters_app.yaml");
         let is_mirror = get_parameter(config_file, "is_mirror");
@@ -476,7 +472,7 @@ impl Model {
             sender_to_daq,
             self.sender_to_model
                 .as_ref()
-                .expect("Should have a telemetry sender to the model."),
+                .ok_or("Should have a telemetry sender to the model.")?,
             &self.stop,
         );
 
@@ -492,7 +488,7 @@ impl Model {
 
         self.handles.push(handle);
 
-        sender_telemetry_to_control_loop
+        Ok(sender_telemetry_to_control_loop)
     }
 
     /// Run the power system.
@@ -501,17 +497,18 @@ impl Model {
     /// * `sender_to_daq` - The sender to the data acquisition.
     ///
     /// # Returns
-    /// The telemetry sender.
+    /// If successful, returns the telemetry sender to the power system.
+    /// Otherwise, returns an error message.
     fn run_power_system(
         &mut self,
         sender_to_daq: &SyncSender<Value>,
-    ) -> SyncSender<TelemetryPower> {
+    ) -> Result<SyncSender<TelemetryPower>, String> {
         let mut power_system_process = PowerSystemProcess::new(
             self.is_simulation_mode,
             sender_to_daq,
             self.sender_to_model
                 .as_ref()
-                .expect("Should have a telemetry sender to the model."),
+                .ok_or("Should have a telemetry sender to the model.")?,
             &self.stop,
         );
 
@@ -527,7 +524,7 @@ impl Model {
 
         self.handles.push(handle);
 
-        sender_telemetry_to_power_system
+        Ok(sender_telemetry_to_power_system)
     }
 
     /// Run the data acquisition process.
@@ -537,20 +534,28 @@ impl Model {
     /// * `sender_telemetry_to_power` - Sender of the telemetry to the power system.
     /// * `sender_to_daq` - Sender to the data acquisition process.
     /// * `receiver_to_daq` - Receiver to the data acquisition process.
+    ///
+    /// # Returns
+    /// Result indicating success or failure. For the failure case, an error
+    /// message is returned.
+    ///
+    /// # Panics
+    /// This function will panic if it fails to set the realtime scheduler for
+    /// the data acquisition thread.
     fn run_data_acquisition(
         &mut self,
         sender_telemetry_to_control_loop: &SyncSender<TelemetryControlLoop>,
         sender_telemetry_to_power: &SyncSender<TelemetryPower>,
         sender_to_daq: SyncSender<Value>,
         receiver_to_daq: Receiver<Value>,
-    ) {
+    ) -> Result<(), String> {
         let mut daq = DataAcquisitionProcess::new(
             self.is_simulation_mode,
             sender_telemetry_to_control_loop,
             sender_telemetry_to_power,
             self.sender_to_model
                 .as_ref()
-                .expect("Should have a telemetry sender to the model."),
+                .ok_or("Should have a telemetry sender to the model.")?,
             sender_to_daq,
             receiver_to_daq,
             &self.stop,
@@ -567,15 +572,14 @@ impl Model {
                     // Configure the spawned thread itself as realtime before
                     // starting the data acquisition process.
                     if pthread_setschedparam(pthread_self(), SCHED_FIFO, &param) != 0 {
-                        let message =
-                            "Failed to set the realtime scheduler for data acquisition thread.";
-                        error!("{}", message);
-                        panic!("{}", message);
+                        panic!("Failed to set the realtime scheduler for data acquisition thread.");
                     }
                     daq.run();
                 });
 
                 self.handles.push(handle);
+
+                Ok(())
             }
         }
         #[cfg(not(feature = "realtime"))]
@@ -585,6 +589,8 @@ impl Model {
             });
 
             self.handles.push(handle);
+
+            Ok(())
         }
     }
 
@@ -642,7 +648,11 @@ impl Model {
 
     /// Step the model. This function has a blocking call to wait for the
     /// new telemetry.
-    pub fn step(&mut self) {
+    ///
+    /// # Returns
+    /// Result indicating success or failure. For the failure case, an error
+    /// message is returned.
+    pub fn step(&mut self) -> Result<(), String> {
         // Check the message from the GUI
         let commander_before_gui_command = self.controller.commander;
         let mut gui_has_valid_command = false;
@@ -657,7 +667,7 @@ impl Model {
                     self.senders_to_tcp[&Commander::GUI]
                         .0
                         .as_ref()
-                        .expect("Should have a command/event sender to the GUI."),
+                        .ok_or("Should have a command/event sender to the GUI.")?,
                 );
             }
         }
@@ -686,7 +696,7 @@ impl Model {
                     self.senders_to_tcp[&Commander::CSC]
                         .0
                         .as_ref()
-                        .expect("Should have a command/event sender to the CSC."),
+                        .ok_or("Should have a command/event sender to the CSC.")?,
                 );
             }
         }
@@ -719,7 +729,7 @@ impl Model {
                     // When the control loop mode is idle, only publish the
                     // power telemetry.
                     if self.controller.status.mode_control_loop == ClosedLoopControlMode::Idle {
-                        self.publish_telemetry(telemetry_power.get_messages(self.telemetry_digit));
+                        self.publish_telemetry(telemetry_power.get_messages(self.telemetry_digit))?;
                     }
 
                     // Update the last effective telemetry.
@@ -761,7 +771,7 @@ impl Model {
                                 }
                             }
 
-                            self.publish_telemetry(messages);
+                            self.publish_telemetry(messages)?;
                         }
 
                         // Update the last effective telemetry.
@@ -779,7 +789,7 @@ impl Model {
                 }
 
                 if !all_events.is_empty() {
-                    self.publish_events(all_events);
+                    self.publish_events(all_events)?;
                 }
 
                 if let Some(command_result) = telemetry.command_result {
@@ -801,6 +811,8 @@ impl Model {
                 info!("All senders to the model are dropped.")
             }
         }
+
+        Ok(())
     }
 
     /// Process the received message.
@@ -1022,11 +1034,13 @@ impl Model {
     /// * `messages` - Messages.
     ///
     /// # Returns
-    /// Did the publishment or not.
-    fn publish_telemetry(&self, messages: Vec<Value>) -> bool {
+    /// Result of the publishment. True if the messages were published
+    /// successfully, false otherwise. If an error occurs, return an Err with
+    /// the error message.
+    fn publish_telemetry(&self, messages: Vec<Value>) -> Result<bool, String> {
         // No connection or stop publishing telemetry, return immediately
         if (!self.is_connected()) || self.stop_publish_telemetry {
-            return false;
+            return Ok(false);
         }
 
         // Publish the messages
@@ -1035,18 +1049,18 @@ impl Model {
             let _ = self.senders_to_tcp[&Commander::GUI]
                 .1
                 .as_ref()
-                .expect("Should have a telemetry sender to the GUI.")
+                .ok_or("Should have a telemetry sender to the GUI.")?
                 .try_send(messages.clone());
         }
         if is_connected_csc {
             let _ = self.senders_to_tcp[&Commander::CSC]
                 .1
                 .as_ref()
-                .expect("Should have a telemetry sender to the CSC.")
+                .ok_or("Should have a telemetry sender to the CSC.")?
                 .try_send(messages);
         }
 
-        true
+        Ok(true)
     }
 
     /// Check there is a connection or not.
@@ -1118,11 +1132,13 @@ impl Model {
     /// * `events` - Events.
     ///
     /// # Returns
-    /// Did the publishment or not.
-    fn publish_events(&self, events: Vec<Value>) -> bool {
+    /// Result of the publishment. True if the messages were published
+    /// successfully, false otherwise. If an error occurs, return an Err with
+    /// the error message.
+    fn publish_events(&self, events: Vec<Value>) -> Result<bool, String> {
         // No connection, return immediately
         if !self.is_connected() {
-            return false;
+            return Ok(false);
         }
 
         // Publish the events
@@ -1131,18 +1147,18 @@ impl Model {
             let _ = self.senders_to_tcp[&Commander::GUI]
                 .0
                 .as_ref()
-                .expect("Should have a command sender to the GUI.")
+                .ok_or("Should have a command sender to the GUI.")?
                 .try_send(events.clone());
         }
         if is_connected_csc {
             let _ = self.senders_to_tcp[&Commander::CSC]
                 .0
                 .as_ref()
-                .expect("Should have a command sender to the CSC.")
+                .ok_or("Should have a command sender to the CSC.")?
                 .try_send(events);
         }
 
-        true
+        Ok(true)
     }
 
     /// Get the welcome messages.
@@ -1254,7 +1270,7 @@ mod tests {
 
     fn wait_for_connection(model: &mut Model) {
         for _ in 0..MAX_TIME_WAIT_FOR_COMMAND_RESULT {
-            model.step();
+            let _ = model.step();
             if model.is_connected() {
                 break;
             }
@@ -1285,7 +1301,7 @@ mod tests {
 
     fn wait_for_command_result_and_reset(model: &mut Model) {
         for _idx in 0..MAX_TIME_WAIT_FOR_COMMAND_RESULT {
-            model.step();
+            let _ = model.step();
             if model
                 .controller
                 .last_effective_telemetry
@@ -1300,7 +1316,7 @@ mod tests {
 
     fn wait_for_data_acquisition_mode(model: &mut Model, expected_mode: DataAcquisitionMode) {
         for _idx in 0..MAX_TIME_WAIT_FOR_COMMAND_RESULT {
-            model.step();
+            let _ = model.step();
             if model.controller.status.mode_data_acquisition == expected_mode {
                 break;
             }
@@ -1324,7 +1340,7 @@ mod tests {
                 break;
             }
 
-            model.step();
+            let _ = model.step();
         }
     }
 
@@ -1362,7 +1378,7 @@ mod tests {
         let mut model = create_model();
 
         let (sender, _receiver) = sync_channel(BOUND_SYNC_CHANNEL);
-        model.run_control_loop(&sender);
+        let _ = model.run_control_loop(&sender);
 
         model.stop();
     }
@@ -1372,7 +1388,7 @@ mod tests {
         let mut model = create_model();
 
         let (sender, _receiver) = sync_channel(BOUND_SYNC_CHANNEL);
-        model.run_power_system(&sender);
+        let _ = model.run_power_system(&sender);
 
         model.stop();
     }
@@ -1387,7 +1403,7 @@ mod tests {
             sync_channel(BOUND_SYNC_CHANNEL);
         let (sender_to_daq, receiver_to_daq) = sync_channel(BOUND_SYNC_CHANNEL);
 
-        model.run_data_acquisition(
+        let _ = model.run_data_acquisition(
             &sender_telemetry_to_control_loop,
             &sender_telemetry_to_power,
             sender_to_daq,
@@ -1417,13 +1433,13 @@ mod tests {
         let telemetry = TelemetryPower::new();
         let did_something = model.publish_telemetry(telemetry.get_messages(model.telemetry_digit));
 
-        assert!(!did_something);
+        assert!(!did_something.unwrap());
     }
 
     #[test]
     fn test_publish_telemetry_connection_on() {
         let mut model = create_model();
-        model.run_processes();
+        let _ = model.run_processes();
 
         // Create the clients to connect the servers
         let (_client_command, mut client_telemetry) =
@@ -1442,7 +1458,7 @@ mod tests {
         client_read_and_assert(&mut client_telemetry,"{\"commCurrent\":0.0,\"commVoltage\":0.0,\"id\":\"powerStatus\",\"motorCurrent\":0.0,\"motorVoltage\":0.0}\r\n",
         );
 
-        assert!(did_something);
+        assert!(did_something.unwrap());
 
         model.stop();
     }
@@ -1450,7 +1466,7 @@ mod tests {
     #[test]
     fn test_publish_events_connection_on() {
         let mut model = create_model();
-        model.run_processes();
+        let _ = model.run_processes();
 
         // Create the clients to connect the servers
         let (mut client_command, _client_telemetry) =
@@ -1476,7 +1492,7 @@ mod tests {
             "{\"id\":\"m2AssemblyInPosition\",\"inPosition\":false}\r\n",
         );
 
-        assert!(did_something);
+        assert!(did_something.unwrap());
 
         model.stop();
     }
@@ -1486,7 +1502,7 @@ mod tests {
         let mut model = create_model();
         model.stop_publish_telemetry = true;
 
-        model.run_processes();
+        let _ = model.run_processes();
 
         // Create the clients to connect the servers
         let (mut client_command_gui, _client_telemetry_gui) =
@@ -1637,7 +1653,7 @@ mod tests {
             .config_control_loop
             .control_frequency = 1.0;
 
-        model.run_processes();
+        let _ = model.run_processes();
 
         // Create the clients to connect the servers
         let (mut client_command_gui, _client_telemetry_gui) =
@@ -1754,7 +1770,7 @@ mod tests {
 
         // Wait for the mirror to be in position
         loop {
-            model.step();
+            let _ = model.step();
 
             if let Some(telemetry) = &model.controller.last_effective_telemetry.control_loop {
                 if telemetry.is_in_position {
@@ -1797,7 +1813,7 @@ mod tests {
         let mut model = create_model();
         model.stop_publish_telemetry = true;
 
-        model.run_processes();
+        let _ = model.run_processes();
 
         // Create the clients to connect the servers
         let (mut client_command_gui, client_telemetry_gui) =
@@ -1886,7 +1902,7 @@ mod tests {
             PowerSystemState::PoweredOn,
         );
 
-        model.run_processes();
+        let _ = model.run_processes();
 
         // Create the clients to connect the servers
         let (mut client_command_csc, mut client_telemetry_csc) =
@@ -1924,7 +1940,7 @@ mod tests {
         let max_num = 100;
         let mut idx = 0;
         for _ in 0..max_num {
-            model.step();
+            let _ = model.step();
             if let Some(telemetry) = &model.controller.last_effective_telemetry.control_loop {
                 if telemetry.inclinometer["external"] == 12.34 {
                     break;
@@ -1943,7 +1959,7 @@ mod tests {
     fn test_run_processes_and_step_gui_become_commander() {
         let mut model = create_model();
 
-        model.run_processes();
+        let _ = model.run_processes();
 
         // Create the clients to connect the servers
         let (mut client_command_gui, _client_telemetry_gui) =
@@ -2091,7 +2107,7 @@ mod tests {
         let mut model = create_model();
         model.stop_publish_telemetry = true;
 
-        model.run_processes();
+        let _ = model.run_processes();
 
         for idx in 0..2 {
             // Create the clients to connect the servers
