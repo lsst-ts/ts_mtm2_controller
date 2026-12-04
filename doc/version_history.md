@@ -1,26 +1,26 @@
 # Version History
 
-0.5.11
+## 0.5.11
 
 - Report the event of force balance system in the welcome message.
 
-0.5.10
+## 0.5.10
 
 - Update the `ErrorHandler.check_condition_control_loop()` to avoid the failure of system immediately after reading the abnormal encoder values.
 Only fail the system if we have consecutive abnormal readings.
 - Update the class diagram.
 
-0.5.9
+## 0.5.9
 
 - Use the `rubincr.lsst.org` for docker image in `Jenkinsfile`.
 
-0.5.8
+## 0.5.8
 
 - Add the **sleep_time_wait_for_labview** and **labview_errlog_path** to the `parameters_app.yaml`.
 - Add the `read_labview_errlog()` and `reformat_timestamp()` in `application.rs`.
 - Update the `README.md` and `deployment.md`.
 
-0.5.7
+## 0.5.7
 
 - Update the dependencies.
 - Add the dependencies of `rmp-serde` and `file-rotate`.
@@ -33,7 +33,7 @@ Only fail the system if we have consecutive abnormal readings.
 - Update the `README.md`.
 - Update the `.gitignore` to ignore the Python related items.
 
-0.5.6
+## 0.5.6
 
 - Update the **MOCK_ILC_SCAN_RATE** in `mock_constants.rs`.
 - Fix the `DataAcquisition.set_or_get_scan_rate()` for the simulation mode.
@@ -42,7 +42,7 @@ Only fail the system if we have consecutive abnormal readings.
 - Do not check the ModBus timeout error when reading the server ID in `FpgaWrapper.read_ilc_frame()`.
 - Update the gains in `MockInnerLoopController.new()`.
 
-0.5.5
+## 0.5.5
 
 - Add the new ILC command codes to `constants.rs`.
 - Move the `get_f32_values_from_u8_array()` to `utility.rs`.
@@ -62,14 +62,14 @@ Only fail the system if we have consecutive abnormal readings.
 - Update the `class_diagram.md`.
 - Update the README files.
 
-0.5.4
+## 0.5.4
 
 - Update the log level in `Model.check_condition_control_loop()`.
 - Fix the bug that the raw ILC telemetry might not be processed when the received step command sequence id is not expected in `ControlLoopProcess.run()`.
 - Update the `DataAcquisitionProcess.run()` to continue to process the command after receiving the set mode command.
 - Update the `README.md`.
 
-0.5.3
+## 0.5.3
 
 - Add the `libc` dependency.
 - Add the `realtime` feature to run the data acquisition process as a realtime thread.
@@ -80,7 +80,7 @@ Only fail the system if we have consecutive abnormal readings.
 - Fix the max counter of debug in `DataAcquisitionProcess.run()`.
 - Update the `README.md`.
 
-0.5.2
+## 0.5.2
 
 - Update the `ErrorHandler.check_condition_control_loop()` to only check the actuator ILC after broadcasting the `step()` command to actuator ILCs.
 - Add the debug messages in **ErrorHandler**.
@@ -97,13 +97,13 @@ Only fail the system if we have consecutive abnormal readings.
 - Compare and record the cycle times of **ControlLoopProcess** and **DataAcquisitionProcess**.
 - Simulate the ILC latency in **DataAcquisition**.
 
-0.5.1
+## 0.5.1
 
 - Use the `flexi_logger` to replace the `simplelog` dependency.
 - Add the `logspecification.toml`.
 - Support the log file rotation and the change of log level in the runtime.
 
-0.5.0
+## 0.5.0
 
 - Add the **NUM_ILC_TEMPERATURE_MONITOR_SENSOR** to `constants.rs`.
 - Add the **sleep_time_broadcast_ilc**, **sleep_time_ilc_reading**, and **bypass_check_stale_inclinometer** to `parameters_daq.yaml`.
@@ -116,13 +116,13 @@ Only fail the system if we have consecutive abnormal readings.
 - Add the **CommandFault** to the **Model**.
 - Use the `nifpga-dll` 0.4.0 from the `crates.io`.
 
-0.4.9
+## 0.4.9
 
 - Update the dependency of `nifpga-dll`.
 - Remove the `cc` dependency and modify the `build.rs`.
 - Remove the C functions in `fpga_wrapper.rs`.
 
-0.4.8
+## 0.4.8
 
 - Update the version of `ts_control_utils`.
 - Upgrade the incompatible packages.
@@ -135,7 +135,7 @@ Only fail the system if we have consecutive abnormal readings.
 - Update the `test_fpga.rs`.
 - Update the `README.md`.
 
-0.4.7
+## 0.4.7
 
 - Update the dependency of `nifpga-dll`.
 - Fix the **PowerSystem** to return the power command result if the system is already on/off.
@@ -148,7 +148,7 @@ Only fail the system if we have consecutive abnormal readings.
 - Update the `DataAcquisitionProcess.run()` to only send the valid power telemetry.
 - Update the `test_fpga.rs`.
 
-0.4.6
+## 0.4.6
 
 - Update the dependency of `nifpga-dll`.
 - Add the dependency of `fixed`.
@@ -161,7 +161,7 @@ Only fail the system if we have consecutive abnormal readings.
 - Update the **DataAcquisition** and **DataAcquisitionProcess** to read the power data.
 - Update the `test_fpga.rs`.
 
-0.4.5
+## 0.4.5
 
 - Add the FPGA files.
 - Add the dependencies of `cc` and `nifpga-dll`.
@@ -172,7 +172,7 @@ Only fail the system if we have consecutive abnormal readings.
 - Update the `data_acquisition.rs`.
 - Update the `README.md` and `class_diagram.md.`.
 
-0.4.4
+## 0.4.4
 
 - Add the `PowerSystem.update_digital_input_based_on_voltage()`.
 - Add the `warning_voltage_level` and `fault_voltage_level` fields to **ConfigPower**.
@@ -192,11 +192,11 @@ Only fail the system if we have consecutive abnormal readings.
 - Add the `ErrorHandler.is_temperature_out_of_range()`.
 - Update the `class_diagram.md`.
 
-0.4.3
+## 0.4.3
 
 - Update the **tangent_link_total_weight_error** to be 5000 N from 2000 N in `config/parameters_control.yaml`.
 
-0.4.2
+## 0.4.2
 
 - Add the `crc` dependency.
 - Add the ILC related constants and enums to `constants.rs` and `enums.rs`.
@@ -210,11 +210,11 @@ Only fail the system if we have consecutive abnormal readings.
 - Update the `class_diagram.md`.
 - Improve the `Jenkinsfile`.
 
-0.4.1
+## 0.4.1
 
 - Use the **ts_control_utils**.
 
-0.4.0
+## 0.4.0
 
 - Put the **timeout** value to be 50 ms in `parameters_app.yaml`.
 - Improve the clippy format.
@@ -230,37 +230,37 @@ The related simulation goes to the **DataAcquisition** instead.
 The **DataAcquisition** will cache this value.
 - Fix the switch of commander in `model.rs`.
 
-0.3.2
+## 0.3.2
 
 - Update the dependencies.
 - Format the code with the `clippy`.
 - Add the `clippy` to the `pre-commit` and `Dockerfile`.
 - Add the linting code stage in `Jenkinsfile`.
 
-0.3.1
+## 0.3.1
 
 - Remove the **MockPlant** from the **PowerSystem**.
 The related simulation goes to the **DataAcquisition** instead.
 
-0.3.0
+## 0.3.0
 
 - Add the `config/parameters_daq.yaml`.
 - Add the `config_data_acquisition.rs` and `data_acquisition_process.rs`.
 - Run the data acquisition process in `model.rs.`
 - Update the `class_diagram.md` and `communication_diagram.md`.
 
-0.2.9
+## 0.2.9
 
 - Add the `data_acquisition.rs` and `command_data_acquisition.rs`.
 - Update the `class_diagram.md`.
 
-0.2.8
+## 0.2.8
 
 - Add the chrono dependency.
 - Add the generate_log_file_name() in `main.rs`.
 - Add the `m2` init file.
 
-0.2.7
+## 0.2.7
 
 - Update the packages.
 - Update the **PowerSystem** to track the communication and motor power systems individually.
@@ -268,7 +268,7 @@ The related simulation goes to the **DataAcquisition** instead.
 - Remove the **ConnectionStatus**.
 - Support the safe mode when the controller loses the connection with clients.
 
-0.2.6
+## 0.2.6
 
 - Fix the digital input of interlock bit in **MockPlant**.
 - Add the **is_boost_current_fault_enabled** to `parameters_power.yaml`.
@@ -279,12 +279,12 @@ If there is issue, fail the power command.
 - Log the current closed-loop control mode.
 - Improve the control loop process to make sure to process the non-telemetry command when there is the telemetry in each loop.
 
-0.2.5
+## 0.2.5
 
 - Track the power command status.
 - Check the power-on status with the breaker status (digital out value).
 
-0.2.4
+## 0.2.4
 
 - Add the **telemetry_stable_time** to `parameters_power.yaml`.
 - Update the **ConfigPower** to have the expected timing in power on/off process.
@@ -293,26 +293,26 @@ If there is issue, fail the power command.
 - Improve the **PowerSystem** to rely on **SubPowerSystem** to do the state transition.
 - Add the `disableConcurrentBuilds()` to the **Jenkinsfile**.
 
-0.2.3
+## 0.2.3
 
 - Add the `mock_power_system.rs`.
 
-0.2.2
+## 0.2.2
 
 - Improve the commands to log the error messages.
 
-0.2.1
+## 0.2.1
 
 - Support the mirror position file.
 
-0.2.0
+## 0.2.0
 
 - Read the actuator and cell mapping files.
 
-0.1.1
+## 0.1.1
 
 - Add the Jenkinsfile, Dockerfile, and license file.
 
-0.1.0
+## 0.1.0
 
 - Initial version to support the simulation mode.
