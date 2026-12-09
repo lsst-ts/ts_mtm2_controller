@@ -807,6 +807,9 @@ impl DataAcquisition {
 
         let mut has_broadcast_issue = false;
         let mut has_fault_actuator = false;
+
+        let mut ilcs_wrong_communication_counter = Vec::new();
+        let mut ilcs_stale = Vec::new();
         for (idx, status) in actuator_ilc_status.iter().enumerate() {
             // Bypass the stale data check for the bypassed actuator
             // ILCs
@@ -826,10 +829,7 @@ impl DataAcquisition {
                 }
 
                 if has_wrong_communication_counter {
-                    debug!(
-                        "The actuator ILC {} has the wrong communication counter.",
-                        idx
-                    );
+                    ilcs_wrong_communication_counter.push(idx);
                 }
             }
 
@@ -842,6 +842,18 @@ impl DataAcquisition {
             if has_fault && (!has_fault_actuator) {
                 has_fault_actuator = true;
             }
+
+            if has_fault {
+                ilcs_stale.push(idx);
+            }
+        }
+
+        // Log if there are any actuator ILCs with wrong communication counter.
+        if !ilcs_wrong_communication_counter.is_empty() {
+            debug!(
+                "The following actuator ILCs have the wrong communication counter: {:?}.",
+                ilcs_wrong_communication_counter
+            );
         }
 
         // Check the monitor ILCs
@@ -862,6 +874,10 @@ impl DataAcquisition {
                     if has_fault && (!has_fault_monitor) {
                         has_fault_monitor = true;
                     }
+
+                    if has_fault {
+                        ilcs_stale.push(idx);
+                    }
                 }
                 IDX_DISPLACEMENT => {
                     let has_fault = self.update_ilc_stale_data(
@@ -872,6 +888,10 @@ impl DataAcquisition {
 
                     if has_fault && (!has_fault_monitor) {
                         has_fault_monitor = true;
+                    }
+
+                    if has_fault {
+                        ilcs_stale.push(idx);
                     }
                 }
                 IDX_INCLINOMETER => {
@@ -887,10 +907,21 @@ impl DataAcquisition {
 
                     if has_fault {
                         has_fault_inclinometer = true;
+                        ilcs_stale.push(idx);
                     }
                 }
                 _ => {}
             }
+        }
+
+        // Log a warning if there are any ILCs with stale data for a long time.
+        if !ilcs_stale.is_empty() {
+            error!(
+                "The following ILCs have the stale data for a long time: {:?}. \
+                 The following actuator ILCs have the wrong communication \
+                 counter when considered stale: {:?}.",
+                ilcs_stale, ilcs_wrong_communication_counter
+            );
         }
 
         // Add the ILC error code
@@ -970,12 +1001,7 @@ impl DataAcquisition {
                 self.ilc_stale_data_counts[idx] += 1;
             }
 
-            let has_long_stale_data = self.ilc_stale_data_counts[idx] >= max_counter;
-            if has_long_stale_data {
-                error!("The ILC {} has the stale data for a long time.", idx);
-            }
-
-            has_long_stale_data
+            self.ilc_stale_data_counts[idx] >= max_counter
         } else {
             self.ilc_stale_data_counts[idx] = 0;
             false
