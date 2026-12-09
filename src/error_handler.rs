@@ -288,6 +288,13 @@ impl ErrorHandler {
             }
 
             if self.is_tangent_force_error_out_limit(&telemetry.tangent_force_error) {
+                if !self.has_error(ErrorCode::FaultTangentLoadCell) {
+                    error!(
+                        "Over the tangent force error limits. Current tangent forces are: {:?}.",
+                        &telemetry.forces["measured"][NUM_AXIAL_ACTUATOR..]
+                    );
+                }
+
                 self.add_error(ErrorCode::FaultTangentLoadCell);
             }
 
@@ -299,6 +306,13 @@ impl ErrorHandler {
         }
 
         if !self.ilc["fault"].is_empty() {
+            if !self.has_error(ErrorCode::FaultActuatorIlcRead) {
+                error!(
+                    "The following actuator ILCs have a fault bit: {:?}.",
+                    &self.ilc["fault"]
+                );
+            }
+
             self.add_error(ErrorCode::FaultActuatorIlcRead);
         }
 
@@ -1125,6 +1139,10 @@ mod tests {
         if let Some(value) = telemetry.forces.get_mut("measured") {
             value[1] = 1000.0;
         }
+        if let Some(value) = telemetry.tangent_force_error.get_mut(0) {
+            *value = 10000.0;
+        }
+
         telemetry.ilc_status[0..3].copy_from_slice(&[0b0000_0100, 0b0000_1001, 0b0000_1101]);
 
         telemetry.ilc_encoders[0] = 100000000;
@@ -1151,6 +1169,7 @@ mod tests {
             ErrorCode::FaultActuatorIlcRead,
             ErrorCode::FaultActuatorLimitCL,
             ErrorCode::FaultExcessiveForce,
+            ErrorCode::FaultTangentLoadCell,
             ErrorCode::WarnMirrorTempSensor,
             ErrorCode::WarnCellTemp,
             ErrorCode::WarnTempDiff,
@@ -1184,6 +1203,7 @@ mod tests {
             ErrorCode::FaultActuatorIlcRead,
             ErrorCode::FaultActuatorLimitCL,
             ErrorCode::FaultExcessiveForce,
+            ErrorCode::FaultTangentLoadCell,
             ErrorCode::FaultAxialActuatorEncoderRange,
             ErrorCode::FaultTangentActuatorEncoderRange,
             ErrorCode::WarnMirrorTempSensor,
