@@ -33,21 +33,21 @@ pub struct SubPowerSystem {
     // System state
     pub state: PowerSystemState,
     // Output voltage off level in volt.
-    _output_voltage_off_level: f64,
+    output_voltage_off_level: f64,
     // Specifies the minimum voltage level, plus some hysteresis, required to
     // operate the electronic breakers.
-    _breaker_operating_voltage: f64,
+    breaker_operating_voltage: f64,
     // Bit mask for the breakers.
-    _breaker_mask: u32,
+    breaker_mask: u32,
     // Current counts used to simulate the time for the increase and decrease of
     // the output voltage and breaker status.
-    _count_voltage: i32,
-    _count_breaker: i32,
+    count_voltage: i32,
+    count_breaker: i32,
     // The maximum counts for the power and breaker operations.
-    _max_count_power_on: i32,
-    _max_count_power_off: i32,
-    _max_count_breaker_on: i32,
-    _max_count_breaker_off: i32,
+    max_count_power_on: i32,
+    max_count_power_off: i32,
+    max_count_breaker_on: i32,
+    max_count_breaker_off: i32,
 }
 
 impl SubPowerSystem {
@@ -84,18 +84,18 @@ impl SubPowerSystem {
             is_power_on: false,
             state: PowerSystemState::Init,
 
-            _output_voltage_off_level: output_voltage_off_level,
-            _breaker_operating_voltage: breaker_operating_voltage,
-            _breaker_mask: Self::get_breaker_mask(power_type),
+            output_voltage_off_level,
+            breaker_operating_voltage,
+            breaker_mask: Self::get_breaker_mask(power_type),
 
-            _count_voltage: 0,
-            _count_breaker: 0,
+            count_voltage: 0,
+            count_breaker: 0,
 
-            _max_count_power_on: time_power_on / time_unit,
-            _max_count_power_off: time_power_off / time_unit,
+            max_count_power_on: time_power_on / time_unit,
+            max_count_power_off: time_power_off / time_unit,
 
-            _max_count_breaker_on: time_breaker_on / time_unit,
-            _max_count_breaker_off: time_breaker_off / time_unit,
+            max_count_breaker_on: time_breaker_on / time_unit,
+            max_count_breaker_off: time_breaker_off / time_unit,
         }
     }
 
@@ -150,7 +150,7 @@ impl SubPowerSystem {
         self.is_power_on = true;
         self.update_and_log_state(PowerSystemState::PoweringOn);
 
-        self._count_voltage = self._max_count_power_on;
+        self.count_voltage = self.max_count_power_on;
 
         if self.power_type == PowerType::Motor {
             vec![
@@ -199,8 +199,8 @@ impl SubPowerSystem {
         self.is_power_on = false;
         self.update_and_log_state(PowerSystemState::PoweringOff);
 
-        self._count_voltage = self._max_count_power_off;
-        self._count_breaker = self._max_count_breaker_off;
+        self.count_voltage = self.max_count_power_off;
+        self.count_breaker = self.max_count_breaker_off;
 
         if self.power_type == PowerType::Motor {
             vec![(
@@ -233,7 +233,7 @@ impl SubPowerSystem {
     ) -> Vec<(DigitalOutput, DigitalOutputStatus)> {
         self.update_and_log_state(PowerSystemState::ResettingBreakers);
 
-        self._count_breaker = self._max_count_breaker_on;
+        self.count_breaker = self.max_count_breaker_on;
 
         vec![(
             if self.power_type == PowerType::Motor {
@@ -275,14 +275,14 @@ impl SubPowerSystem {
         match self.state {
             PowerSystemState::PoweringOn => {
                 // Update the counters for the voltage and current.
-                if self._count_voltage > 0 {
-                    self._count_voltage -= 1;
+                if self.count_voltage > 0 {
+                    self.count_voltage -= 1;
                 }
 
                 // If the voltage is below the operating voltage, power off the
                 // system.
-                if self._count_voltage == 0 {
-                    if voltage >= self._breaker_operating_voltage {
+                if self.count_voltage == 0 {
+                    if voltage >= self.breaker_operating_voltage {
                         // Check the interlock status.
                         if (self.power_type == PowerType::Motor) && is_interlock_active {
                             error!(
@@ -321,17 +321,17 @@ impl SubPowerSystem {
 
             PowerSystemState::PoweringOff => {
                 // Update the counters.
-                if self._count_breaker > 0 {
-                    self._count_breaker -= 1;
+                if self.count_breaker > 0 {
+                    self.count_breaker -= 1;
                 }
 
-                if (self._count_breaker == 0) && (self._count_voltage > 0) {
-                    self._count_voltage -= 1;
+                if (self.count_breaker == 0) && (self.count_voltage > 0) {
+                    self.count_voltage -= 1;
                 }
 
                 // Check if the voltage is below the output voltage off level.
-                if (self._count_voltage == 0) && (self._count_breaker == 0) {
-                    let has_error = voltage >= self._output_voltage_off_level;
+                if (self.count_voltage == 0) && (self.count_breaker == 0) {
+                    let has_error = voltage >= self.output_voltage_off_level;
                     if has_error {
                         error!(
                             "Powering off failed: has the relay open fault for power system ({:?}) in power system state: {:?}. Current voltage: {:?} V.",
@@ -350,7 +350,7 @@ impl SubPowerSystem {
             PowerSystemState::ResettingBreakers => {
                 // Power off the system if the voltage is below the operating
                 // voltage.
-                if voltage < self._breaker_operating_voltage {
+                if voltage < self.breaker_operating_voltage {
                     error!(
                         "Resetting breakers failed: voltage < operating voltage for power system ({:?}) in power system state: {:?}.",
                         self.power_type,
@@ -361,11 +361,11 @@ impl SubPowerSystem {
                 }
 
                 // Update the counter.
-                if self._count_breaker > 0 {
-                    self._count_breaker -= 1;
+                if self.count_breaker > 0 {
+                    self.count_breaker -= 1;
                 }
 
-                if self._count_breaker == 0 {
+                if self.count_breaker == 0 {
                     // Check if the reset breakers output is set to a logic
                     // low level. If yes, set it to a logic high level to reset
                     // the breakers.
@@ -438,7 +438,7 @@ impl SubPowerSystem {
     /// # Returns
     /// True if all the breakers are enabled. Otherwise, false.
     pub fn are_breakers_enabled(&self, digital_input: u32) -> bool {
-        digital_input & self._breaker_mask == 0
+        digital_input & self.breaker_mask == 0
     }
 }
 
@@ -556,8 +556,8 @@ mod tests {
 
         assert_eq!(sub_power_system.state, PowerSystemState::PoweringOn);
         assert_eq!(
-            sub_power_system._count_voltage,
-            sub_power_system._max_count_power_on
+            sub_power_system.count_voltage,
+            sub_power_system.max_count_power_on
         );
     }
 
@@ -581,12 +581,12 @@ mod tests {
         assert!(!sub_power_system.is_power_on());
         assert_eq!(sub_power_system.state, PowerSystemState::PoweringOff);
         assert_eq!(
-            sub_power_system._count_voltage,
-            sub_power_system._max_count_power_off
+            sub_power_system.count_voltage,
+            sub_power_system.max_count_power_off
         );
         assert_eq!(
-            sub_power_system._count_breaker,
-            sub_power_system._max_count_breaker_off
+            sub_power_system.count_breaker,
+            sub_power_system.max_count_breaker_off
         );
     }
 
@@ -610,8 +610,8 @@ mod tests {
 
         assert_eq!(sub_power_system.state, PowerSystemState::ResettingBreakers);
         assert_eq!(
-            sub_power_system._count_breaker,
-            sub_power_system._max_count_breaker_on
+            sub_power_system.count_breaker,
+            sub_power_system.max_count_breaker_on
         );
     }
 
@@ -633,7 +633,7 @@ mod tests {
             transition_state_until_change(&mut sub_power_system, &mut plant, false);
 
         assert_eq!(sub_power_system.state, PowerSystemState::ResettingBreakers);
-        assert!(voltage >= sub_power_system._breaker_operating_voltage);
+        assert!(voltage >= sub_power_system.breaker_operating_voltage);
         assert_eq!(current, 0.0);
         assert!(!has_error);
 
@@ -641,7 +641,7 @@ mod tests {
             transition_state_until_change(&mut sub_power_system, &mut plant, false);
 
         assert_eq!(sub_power_system.state, PowerSystemState::PoweredOn);
-        assert!(voltage >= sub_power_system._breaker_operating_voltage);
+        assert!(voltage >= sub_power_system.breaker_operating_voltage);
         assert!(current >= PLANT_CURRENT_COMMUNICATION / 2.0);
         assert!(!has_error);
     }
@@ -663,7 +663,7 @@ mod tests {
             transition_state_until_change(&mut sub_power_system, &mut plant, true);
 
         assert_eq!(sub_power_system.state, PowerSystemState::PoweringOff);
-        assert!(voltage >= sub_power_system._breaker_operating_voltage);
+        assert!(voltage >= sub_power_system.breaker_operating_voltage);
         assert_eq!(current, 0.0);
         assert!(has_error);
 
@@ -705,7 +705,7 @@ mod tests {
             transition_state_until_change(&mut sub_power_system, &mut plant, false);
 
         assert_eq!(sub_power_system.state, PowerSystemState::PoweredOff);
-        assert!(voltage < sub_power_system._output_voltage_off_level);
+        assert!(voltage < sub_power_system.output_voltage_off_level);
         assert_eq!(current, 0.0);
         assert!(!has_error);
 
@@ -715,11 +715,11 @@ mod tests {
             plant.switch_digital_output(*digital_output, *status);
         });
 
-        sub_power_system._count_voltage = 0;
-        sub_power_system._count_breaker = 0;
+        sub_power_system.count_voltage = 0;
+        sub_power_system.count_breaker = 0;
 
         let (state_is_changed, has_error, actions) = sub_power_system.transition_state(
-            sub_power_system._output_voltage_off_level + 1.0,
+            sub_power_system.output_voltage_off_level + 1.0,
             plant.digital_output,
             plant.get_digital_input(),
             false,
@@ -745,7 +745,7 @@ mod tests {
 
         // Should fail because the voltage is below the operating voltage.
         let (state_is_changed, has_error, _) = sub_power_system.transition_state(
-            sub_power_system._breaker_operating_voltage - 1.0,
+            sub_power_system.breaker_operating_voltage - 1.0,
             plant.digital_output,
             plant.get_digital_input(),
             false,

@@ -1,26 +1,28 @@
 [package]
 name = "run_m2"
-version = "0.5.11"
+version = "0.5.12"
 edition = "2021"
 build = "build.rs"
 
 [profile.dev]
 opt-level = 0
+panic = 'abort'
 
 [profile.release]
 opt-level = 3
+panic = 'abort'
 
 [features]
 fpga = ["dep:nifpga-dll"]
 realtime = ["dep:libc"]
 
 [dependencies]
-ts_control_utils = { git = "https://github.com/lsst-ts/ts_control_utils.git", branch = "develop" }
+ts_control_utils = { git = "https://github.com/lsst-ts/ts_control_utils.git", branch = "tickets/SSW-3236" }
 nifpga-dll = { version = "0.4.0", optional = true }
 libc = { version = "0.2.186", optional = true}
 approx = "0.5"
 chrono = "0.4.44"
-clap = { version = "4.6.1", features = ["cargo"] }
+clap = { version = "4.6.1", features = ["cargo", "derive"] }
 csv = "1.4.0"
 kiddo = "5.3.1"
 log = "0.4.29"

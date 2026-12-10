@@ -24,8 +24,8 @@ use std::collections::VecDeque;
 use crate::constants::{NUM_ACTIVE_ACTUATOR, NUM_ACTIVE_ACTUATOR_AXIAL};
 
 pub struct InPosition {
-    _queue: VecDeque<Vec<f64>>,
-    _running_sum: Vec<f64>,
+    queue: VecDeque<Vec<f64>>,
+    running_sum: Vec<f64>,
     // Squared threshold of the force error of axial actuator in square Newton.
     pub threshold_squared_axial: f64,
     // Squared threshold of the force error of tangent actuator in square
@@ -62,8 +62,8 @@ impl InPosition {
         }
 
         Self {
-            _queue: queue,
-            _running_sum: vec![0.0; NUM_ACTIVE_ACTUATOR],
+            queue,
+            running_sum: vec![0.0; NUM_ACTIVE_ACTUATOR],
             threshold_squared_axial: threshold_axial.powi(2),
             threshold_squared_tangent: threshold_tangent.powi(2),
         }
@@ -90,10 +90,10 @@ impl InPosition {
         // Always pop out the earliest value. Since it might be empty at the
         // beginning, we need to check if it is empty. If not, minus the
         // earliest value in the running sum.
-        if let Some(earliest) = self._queue.pop_front() {
+        if let Some(earliest) = self.queue.pop_front() {
             if !earliest.is_empty() {
                 // Minus the earliest value in the running sum
-                self._running_sum
+                self.running_sum
                     .iter_mut()
                     .zip(earliest.iter())
                     .for_each(|(sum, val)| *sum -= val);
@@ -104,19 +104,19 @@ impl InPosition {
         let force_error_square: Vec<f64> = force_error.iter().map(|val| val.powi(2)).collect();
 
         // Put the new value into queue and update the running sum
-        self._queue.push_back(force_error_square.clone());
-        self._running_sum
+        self.queue.push_back(force_error_square.clone());
+        self.running_sum
             .iter_mut()
             .zip(force_error_square.iter())
             .for_each(|(sum, val)| *sum += val);
 
         // Check if the running sum is within the threshold
-        let num_queue = self._queue.len();
+        let num_queue = self.queue.len();
 
-        let in_position_axial = self._running_sum[..NUM_ACTIVE_ACTUATOR_AXIAL]
+        let in_position_axial = self.running_sum[..NUM_ACTIVE_ACTUATOR_AXIAL]
             .iter()
             .all(|&val| val < self.threshold_squared_axial * (num_queue as f64));
-        let in_position_tangent = self._running_sum[NUM_ACTIVE_ACTUATOR_AXIAL..]
+        let in_position_tangent = self.running_sum[NUM_ACTIVE_ACTUATOR_AXIAL..]
             .iter()
             .all(|&val| val < self.threshold_squared_tangent * (num_queue as f64));
 
@@ -125,8 +125,8 @@ impl InPosition {
 
     /// Reset the internal data.
     pub fn reset(&mut self) {
-        self._queue.iter_mut().for_each(|vector| vector.clear());
-        self._running_sum = vec![0.0; NUM_ACTIVE_ACTUATOR];
+        self.queue.iter_mut().for_each(|vector| vector.clear());
+        self.running_sum = vec![0.0; NUM_ACTIVE_ACTUATOR];
     }
 }
 
@@ -149,8 +149,8 @@ mod tests {
     }
 
     fn check_queue_size(in_position: &InPosition) {
-        assert_eq!(in_position._queue.len(), 2);
-        assert_eq!(in_position._queue.capacity(), 2);
+        assert_eq!(in_position.queue.len(), 2);
+        assert_eq!(in_position.queue.capacity(), 2);
     }
 
     #[test]
@@ -170,32 +170,32 @@ mod tests {
 
         // Second time
         assert!(is_in_position(&mut in_position, 1.0, 1.0));
-        assert_eq!(in_position._running_sum[0], 1.0);
+        assert_eq!(in_position.running_sum[0], 1.0);
         check_queue_size(&in_position);
 
         // Third time
         assert!(is_in_position(&mut in_position, 0.5, 1.0));
-        assert_eq!(in_position._running_sum[0], 1.25);
+        assert_eq!(in_position.running_sum[0], 1.25);
         check_queue_size(&in_position);
 
         // Fourth time
         assert!(is_in_position(&mut in_position, 1.3, 1.0));
-        assert_relative_eq!(in_position._running_sum[0], 1.94);
+        assert_relative_eq!(in_position.running_sum[0], 1.94);
         check_queue_size(&in_position);
 
         // Fifth time
         assert!(is_in_position(&mut in_position, 1.4, 1.0));
-        assert_eq!(in_position._running_sum[0], 3.65);
+        assert_eq!(in_position.running_sum[0], 3.65);
         check_queue_size(&in_position);
 
         // Sixth time
         assert!(is_in_position(&mut in_position, 0.1, 1.0));
-        assert_relative_eq!(in_position._running_sum[0], 1.97);
+        assert_relative_eq!(in_position.running_sum[0], 1.97);
         check_queue_size(&in_position);
 
         // Seventh time
         assert!(!is_in_position(&mut in_position, 0.1, 10.0));
-        assert_eq!(*in_position._running_sum.last().unwrap(), 101.0);
+        assert_eq!(*in_position.running_sum.last().unwrap(), 101.0);
         check_queue_size(&in_position);
     }
 
@@ -215,6 +215,6 @@ mod tests {
         in_position.reset();
 
         check_queue_size(&in_position);
-        assert_eq!(in_position._running_sum, vec![0.0; NUM_ACTIVE_ACTUATOR]);
+        assert_eq!(in_position.running_sum, vec![0.0; NUM_ACTIVE_ACTUATOR]);
     }
 }

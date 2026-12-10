@@ -35,6 +35,8 @@ use crate::mock::mock_constants::{
     MOCK_ILC_GAIN, MOCK_ILC_OFFSET, MOCK_ILC_SCAN_RATE, MOCK_ILC_SENSITIVITY,
 };
 
+use ts_control_utils::utility::calculate_modbus_crc_and_update_frame;
+
 // Mock data structure to hold the actuator status.
 pub struct MockData {
     // Current status.
@@ -49,7 +51,7 @@ pub struct MockData {
 pub struct MockInnerLoopController {
     // Cyclic redundancy check (CRC) calculator for the inner-loop controller
     // (ILC) communication.
-    _crc: Crc<u16>,
+    crc: Crc<u16>,
     // Controller's mode.
     pub mode: InnerLoopControlMode,
     // Actuator ILC data.
@@ -57,11 +59,11 @@ pub struct MockInnerLoopController {
     // Monitor values (temperature, displacement, and inclinometer).
     pub monitor_values: Vec<f32>,
     // Server identifier.
-    _server_identifier: ServerIdentifier,
+    server_identifier: ServerIdentifier,
     // Scan rate.
-    _scan_rate: u8,
+    scan_rate: u8,
     // Calibration data.
-    _calibration_data: CalibrationData,
+    calibration_data: CalibrationData,
 }
 
 impl MockInnerLoopController {
@@ -79,7 +81,7 @@ impl MockInnerLoopController {
         gains[1] = MOCK_ILC_GAIN;
 
         Self {
-            _crc: Crc::<u16>::new(&CRC_16_MODBUS),
+            crc: Crc::<u16>::new(&CRC_16_MODBUS),
 
             mode: InnerLoopControlMode::default(),
             data: MockData {
@@ -89,7 +91,7 @@ impl MockInnerLoopController {
             },
             monitor_values: Vec::new(),
 
-            _server_identifier: ServerIdentifier {
+            server_identifier: ServerIdentifier {
                 unique_id,
                 application_type: 1,
                 network_node_type: 1,
@@ -98,8 +100,8 @@ impl MockInnerLoopController {
                 firmware_revision: MOCK_FIRMWARE_REVISION.to_string(),
                 firmware_name: MOCK_FIRMWARE_NAME.to_string(),
             },
-            _scan_rate: MOCK_ILC_SCAN_RATE,
-            _calibration_data: CalibrationData {
+            scan_rate: MOCK_ILC_SCAN_RATE,
+            calibration_data: CalibrationData {
                 gains,
                 offsets: [MOCK_ILC_OFFSET; NUM_ILC_CHANNEL],
                 sensitivities: [MOCK_ILC_SENSITIVITY; NUM_ILC_CHANNEL],
@@ -122,7 +124,7 @@ impl MockInnerLoopController {
         // function code.
         let address = frame_request[0];
         let mut frame_error = vec![address, MOCK_CODE_ILC_ERROR, MOCK_CODE_ILC_EXCEPTION, 0, 0];
-        InnerLoopController::calculate_crc_and_update_frame(&self._crc, &mut frame_error);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame_error);
 
         // Check the address. Valid individual address is 1-247. The 248 is
         // reserved for the broadcast.
@@ -184,7 +186,7 @@ impl MockInnerLoopController {
         frame[1] = function_code;
         frame[2..4].copy_from_slice(&InnerLoopController::get_mode_value(self.mode).to_be_bytes());
 
-        InnerLoopController::calculate_crc_and_update_frame(&self._crc, &mut frame);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame);
 
         frame
     }
@@ -239,7 +241,7 @@ impl MockInnerLoopController {
         frame_response[3..7].copy_from_slice(&self.data.encoder_count.to_be_bytes());
         frame_response[7..11].copy_from_slice(&self.data.force.to_be_bytes());
 
-        InnerLoopController::calculate_crc_and_update_frame(&self._crc, &mut frame_response);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame_response);
 
         frame_response
     }
@@ -262,7 +264,7 @@ impl MockInnerLoopController {
                 .copy_from_slice(&value.to_be_bytes());
         }
 
-        InnerLoopController::calculate_crc_and_update_frame(&self._crc, &mut frame_response);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame_response);
 
         frame_response
     }
@@ -275,14 +277,14 @@ impl MockInnerLoopController {
     /// # Returns
     /// A response frame containing the server identifier and CRC checksum.
     fn get_server_id(&self, frame_request: &[u8]) -> Vec<u8> {
-        let name_bytes = self._server_identifier.firmware_name.len();
+        let name_bytes = self.server_identifier.firmware_name.len();
         let mut frame_response = vec![0; 17 + name_bytes];
         frame_response[0] = frame_request[0];
         frame_response[1] = frame_request[1];
 
-        frame_response[2..(15 + name_bytes)].copy_from_slice(&self._server_identifier.to_frame());
+        frame_response[2..(15 + name_bytes)].copy_from_slice(&self.server_identifier.to_frame());
 
-        InnerLoopController::calculate_crc_and_update_frame(&self._crc, &mut frame_response);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame_response);
 
         frame_response
     }
@@ -304,7 +306,7 @@ impl MockInnerLoopController {
         // zero.
         frame_response[2] = InnerLoopController::get_mode_value(self.mode) as u8;
 
-        InnerLoopController::calculate_crc_and_update_frame(&self._crc, &mut frame_response);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame_response);
 
         frame_response
     }
@@ -324,12 +326,12 @@ impl MockInnerLoopController {
 
         let scan_rate = frame_request[2];
         if scan_rate != 0xFF {
-            self._scan_rate = scan_rate;
+            self.scan_rate = scan_rate;
         }
 
-        frame_response[2] = self._scan_rate;
+        frame_response[2] = self.scan_rate;
 
-        InnerLoopController::calculate_crc_and_update_frame(&self._crc, &mut frame_response);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame_response);
 
         frame_response
     }
@@ -360,8 +362,8 @@ impl MockInnerLoopController {
             frame_request[9],
             frame_request[10],
         ]);
-        self._calibration_data.offsets[channel] = offset;
-        self._calibration_data.sensitivities[channel] = sensitivity;
+        self.calibration_data.offsets[channel] = offset;
+        self.calibration_data.sensitivities[channel] = sensitivity;
 
         self.get_response_frame_with_code_only(frame_request)
     }
@@ -378,7 +380,7 @@ impl MockInnerLoopController {
         frame_response[0] = frame_request[0];
         frame_response[1] = frame_request[1];
 
-        InnerLoopController::calculate_crc_and_update_frame(&self._crc, &mut frame_response);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame_response);
 
         frame_response
     }
@@ -409,12 +411,12 @@ impl MockInnerLoopController {
         frame_response[1] = frame_request[1];
 
         // Main calibration data
-        frame_response[2..50].copy_from_slice(&self._calibration_data.to_frame());
+        frame_response[2..50].copy_from_slice(&self.calibration_data.to_frame());
 
         // Backup calibration data (same as main calibration data)
-        frame_response[50..98].copy_from_slice(&self._calibration_data.to_frame());
+        frame_response[50..98].copy_from_slice(&self.calibration_data.to_frame());
 
-        InnerLoopController::calculate_crc_and_update_frame(&self._crc, &mut frame_response);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame_response);
 
         frame_response
     }
@@ -632,7 +634,7 @@ mod tests {
         assert_eq!(frame_response[0], frame_request[0]);
         assert_eq!(frame_response[1], frame_request[1]);
 
-        assert_eq!(server_identifier, ilc._server_identifier);
+        assert_eq!(server_identifier, ilc.server_identifier);
     }
 
     #[test]
@@ -665,7 +667,7 @@ mod tests {
         assert_eq!(frame_response[1], frame_request[1]);
         assert_eq!(frame_response[2], new_scan_rate);
 
-        assert_eq!(ilc._scan_rate, new_scan_rate);
+        assert_eq!(ilc.scan_rate, new_scan_rate);
 
         // Get the current scan rate.
         let frame_request = vec![0x01, CODE_SCAN_RATE, 0xFF, 0, 0];
@@ -695,12 +697,9 @@ mod tests {
         assert_eq!(frame_response[1], frame_request[1]);
 
         // Check if the offset and sensitivity were updated correctly.
+        assert_eq!(ilc.calibration_data.offsets[(channel - 1) as usize], offset);
         assert_eq!(
-            ilc._calibration_data.offsets[(channel - 1) as usize],
-            offset
-        );
-        assert_eq!(
-            ilc._calibration_data.sensitivities[(channel - 1) as usize],
+            ilc.calibration_data.sensitivities[(channel - 1) as usize],
             sensitivity
         );
     }
@@ -748,8 +747,8 @@ mod tests {
         let calibration_data_main = CalibrationData::from_frame(&frame_response[2..50]).unwrap();
         let calibration_data_backup = CalibrationData::from_frame(&frame_response[50..98]).unwrap();
 
-        assert_eq!(calibration_data_main, ilc._calibration_data);
-        assert_eq!(calibration_data_backup, ilc._calibration_data);
+        assert_eq!(calibration_data_main, ilc.calibration_data);
+        assert_eq!(calibration_data_backup, ilc.calibration_data);
     }
 
     #[test]

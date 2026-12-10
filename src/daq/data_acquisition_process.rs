@@ -52,19 +52,19 @@ pub struct DataAcquisitionProcess {
     // Data acquisition (DAQ) system
     pub daq: DataAcquisition,
     // Command schema
-    _command_schema: CommandSchema,
+    command_schema: CommandSchema,
     // Sender of the telemetry to the control loop (inner-loop controller, ILC)
-    _sender_telemetry_to_control_loop: SyncSender<TelemetryControlLoop>,
+    sender_telemetry_to_control_loop: SyncSender<TelemetryControlLoop>,
     // Sender of the telemetry to the power system
-    _sender_telemetry_to_power: SyncSender<TelemetryPower>,
+    sender_telemetry_to_power: SyncSender<TelemetryPower>,
     // Sender of the message to the model (commands result and events)
-    _sender_to_model: SyncSender<Telemetry>,
+    sender_to_model: SyncSender<Telemetry>,
     // Sender of the message to DAQ
-    _sender_to_daq: SyncSender<Value>,
+    sender_to_daq: SyncSender<Value>,
     // Receiver of the message to DAQ
-    _receiver_to_daq: Receiver<Value>,
+    receiver_to_daq: Receiver<Value>,
     // Stop the loop.
-    _stop: Arc<AtomicBool>,
+    stop: Arc<AtomicBool>,
 }
 
 impl DataAcquisitionProcess {
@@ -101,16 +101,16 @@ impl DataAcquisitionProcess {
         Self {
             daq,
 
-            _command_schema: Self::create_command_schema(),
+            command_schema: Self::create_command_schema(),
 
-            _sender_telemetry_to_control_loop: sender_telemetry_to_control_loop.clone(),
-            _sender_telemetry_to_power: sender_telemetry_to_power.clone(),
-            _sender_to_model: sender_to_model.clone(),
+            sender_telemetry_to_control_loop: sender_telemetry_to_control_loop.clone(),
+            sender_telemetry_to_power: sender_telemetry_to_power.clone(),
+            sender_to_model: sender_to_model.clone(),
 
-            _sender_to_daq: sender_to_daq,
-            _receiver_to_daq: receiver_to_daq,
+            sender_to_daq,
+            receiver_to_daq,
 
-            _stop: stop.clone(),
+            stop: stop.clone(),
         }
     }
 
@@ -171,7 +171,7 @@ impl DataAcquisitionProcess {
     /// # Returns
     /// The sender to the data acquisition.
     pub fn get_sender_to_data_acquisition(&self) -> SyncSender<Value> {
-        self._sender_to_daq.clone()
+        self.sender_to_daq.clone()
     }
 
     /// Run the data acquisition loop.
@@ -202,7 +202,7 @@ impl DataAcquisitionProcess {
         let period_loop = (1000.0 / config.frequency_loop) as u64;
         let mut cycle_time = 0;
         let mut counter = 0;
-        while !self._stop.load(Ordering::Relaxed) {
+        while !self.stop.load(Ordering::Relaxed) {
             // Time the data acquisition loop.
             let now = Instant::now();
 
@@ -214,13 +214,13 @@ impl DataAcquisitionProcess {
             // and we need to process it.
             let mut command_result = None;
             let mut is_set_mode_command = false;
-            if let Ok(message) = self._receiver_to_daq.try_recv() {
+            if let Ok(message) = self.receiver_to_daq.try_recv() {
                 command_result = self.execute_and_check_internal_command(&message);
                 is_set_mode_command = get_message_name(&message) == set_mode_command_name;
             }
 
             if is_set_mode_command && command_result.is_none() {
-                if let Ok(message) = self._receiver_to_daq.try_recv() {
+                if let Ok(message) = self.receiver_to_daq.try_recv() {
                     command_result = self.execute_and_check_internal_command(&message);
                 }
             }
@@ -236,7 +236,7 @@ impl DataAcquisitionProcess {
                     None
                 };
 
-                let _ = self._sender_to_model.try_send(Telemetry::new(
+                let _ = self.sender_to_model.try_send(Telemetry::new(
                     None,
                     None,
                     command_result,
@@ -248,7 +248,7 @@ impl DataAcquisitionProcess {
             // Always send the power telemetry data.
             let (telemetry_power, is_valid) = self.daq.get_telemetry_power();
             if is_valid {
-                let _ = self._sender_telemetry_to_power.try_send(telemetry_power);
+                let _ = self.sender_telemetry_to_power.try_send(telemetry_power);
             }
 
             // When the system is not in idle mode, there is the ILC
@@ -258,7 +258,7 @@ impl DataAcquisitionProcess {
                 let mut telemetry = self.daq.get_telemetry_ilc();
                 telemetry.cycle_time = cycle_time;
 
-                let _ = self._sender_telemetry_to_control_loop.try_send(telemetry);
+                let _ = self.sender_telemetry_to_control_loop.try_send(telemetry);
             }
 
             // Toggle the bit of the closed-loop control for the safety module
@@ -309,7 +309,7 @@ impl DataAcquisitionProcess {
     /// The command result, or None if it's an internal command.
     fn execute_and_check_internal_command(&mut self, message: &Value) -> Option<Value> {
         let result = self
-            ._command_schema
+            .command_schema
             .execute(message, Some(&mut self.daq), None, None, None);
 
         // For the internal command, no need to send the result.
@@ -367,10 +367,7 @@ mod tests {
     fn test_new() {
         let control_loop_process = create_data_acquisition_process().0;
 
-        assert_eq!(
-            control_loop_process._command_schema.number_of_commands(),
-            12
-        );
+        assert_eq!(control_loop_process.command_schema.number_of_commands(), 12);
     }
 
     #[test]
@@ -393,7 +390,7 @@ mod tests {
             receiver_telemetry_to_power,
             receiver_to_model,
         ) = create_data_acquisition_process();
-        let stop = data_acquisition._stop.clone();
+        let stop = data_acquisition.stop.clone();
 
         let sender_to_data_acquisition = data_acquisition.get_sender_to_data_acquisition();
         let handle = spawn(move || {

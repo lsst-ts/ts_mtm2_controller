@@ -98,7 +98,6 @@ Controller ..> CommandPowerSystem
 Controller ..> CommandControlLoop
 Controller ..> CommandDataAcquisition
 
-Status *-- ConnectionStatus
 Status "1" *-- "2" SubPowerSystem
 
 Config *-- Lut
