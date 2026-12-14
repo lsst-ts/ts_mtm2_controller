@@ -1773,7 +1773,7 @@ dependencies = [
 [[package]]
 name = "ts_control_utils"
 version = "0.2.0"
-source = "git+https://github.com/lsst-ts/ts_control_utils.git?branch=tickets%2FSSW-3236#48a0b8f3b21ba8448793824d48e189ee65b61892"
+source = "git+https://github.com/lsst-ts/ts_control_utils.git?branch=develop#de7c056cd035a8b6775c0b603eea23516ba84bbe"
 dependencies = [
  "approx",
  "config",
