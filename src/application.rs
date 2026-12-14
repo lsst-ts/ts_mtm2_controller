@@ -20,7 +20,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 use flexi_logger::LoggerHandle;
-use log::{info, warn};
+use log::{error, info, warn};
 use signal_hook::{
     consts::{SIGINT, SIGTERM},
     flag::register,
@@ -49,8 +49,13 @@ pub fn run(
     port_command_csc: i32,
     port_telemetry_csc: i32,
     is_simulation_mode: bool,
-    logger_handle: Option<LoggerHandle>,
+    logger_handle: LoggerHandle,
 ) {
+    // Logger handle. Keep it alive until the very end of the program, because
+    // it shuts down the logger when its dropped! See the document of
+    // flexi_logger for more details.
+    let _logger_handle = logger_handle;
+
     // Log the running mode
     let mode = if is_simulation_mode {
         "simulation mode"
@@ -85,7 +90,6 @@ pub fn run(
         final_port_telemetry_gui,
         final_port_command_csc,
         final_port_telemetry_csc,
-        logger_handle,
     );
 
     // Register the signals that stop the application
@@ -94,11 +98,20 @@ pub fn run(
     }
 
     // Run the processes
-    model.run_processes();
+    let processes_are_running = match model.run_processes() {
+        Ok(_) => true,
+        Err(err) => {
+            error!("Terminating the main loop due to the error when running the processes: {err}");
+            false
+        }
+    };
 
     // Run the main loop
-    while !model.stop.load(Ordering::Relaxed) {
-        model.step();
+    while processes_are_running && !model.stop.load(Ordering::Relaxed) {
+        if let Err(err) = model.step() {
+            error!("Terminating the main loop due to the error when stepping the model: {err}");
+            break;
+        }
     }
 
     info!("Stopping the M2 control system...");

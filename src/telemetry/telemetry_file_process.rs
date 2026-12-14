@@ -39,15 +39,15 @@ use crate::telemetry::telemetry_file::TelemetryFile;
 
 pub struct TelemetryFileProcess {
     // Writer to the file
-    _writer: BufWriter<FileRotate<AppendTimestamp>>,
+    writer: BufWriter<FileRotate<AppendTimestamp>>,
     // Sender to the telemetry file process
-    _sender_to_telemetry_file_process: SyncSender<TelemetryFile>,
+    sender_to_telemetry_file_process: SyncSender<TelemetryFile>,
     // Receiver to the telemetry file process
-    _receiver_to_telemetry_file_process: Receiver<TelemetryFile>,
+    receiver_to_telemetry_file_process: Receiver<TelemetryFile>,
     // Timeout to wait for new telemetry data in milliseconds
-    _timeout: u64,
+    timeout: u64,
     // Stop the loop
-    _stop: Arc<AtomicBool>,
+    stop: Arc<AtomicBool>,
 }
 
 impl TelemetryFileProcess {
@@ -83,14 +83,14 @@ impl TelemetryFileProcess {
         let (sender, receiver) = sync_channel(BOUND_SYNC_CHANNEL);
 
         Self {
-            _writer: BufWriter::new(rotator),
+            writer: BufWriter::new(rotator),
 
-            _sender_to_telemetry_file_process: sender,
-            _receiver_to_telemetry_file_process: receiver,
+            sender_to_telemetry_file_process: sender,
+            receiver_to_telemetry_file_process: receiver,
 
-            _timeout: timeout,
+            timeout,
 
-            _stop: stop.clone(),
+            stop: stop.clone(),
         }
     }
 
@@ -99,7 +99,7 @@ impl TelemetryFileProcess {
     /// # Returns
     /// The sender to the telemetry file process.
     pub fn get_sender_to_telemetry_file_process(&self) -> SyncSender<TelemetryFile> {
-        self._sender_to_telemetry_file_process.clone()
+        self.sender_to_telemetry_file_process.clone()
     }
 
     /// Run the telemetry file process.
@@ -107,21 +107,21 @@ impl TelemetryFileProcess {
         info!("Telemetry file process is running.");
 
         let time_start = Instant::now();
-        while !self._stop.load(Ordering::Relaxed) {
+        while !self.stop.load(Ordering::Relaxed) {
             if let Ok(mut telemetry) = self
-                ._receiver_to_telemetry_file_process
-                .recv_timeout(Duration::from_millis(self._timeout))
+                .receiver_to_telemetry_file_process
+                .recv_timeout(Duration::from_millis(self.timeout))
             {
                 telemetry.timestamp = time_start.elapsed().as_millis();
 
                 // Write the data to the buffer. Ignore the possible error.
                 if let Ok(value) = telemetry.serialize() {
-                    let _ = self._writer.write(&value);
+                    let _ = self.writer.write(&value);
                 }
             }
         }
 
-        let _ = self._writer.flush();
+        let _ = self.writer.flush();
 
         info!("Telemetry file process is stopped.");
     }

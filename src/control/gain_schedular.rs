@@ -21,19 +21,19 @@
 
 pub struct GainSchedular {
     // Rates of the ramping up process
-    _rate_up_axial: f64,
-    _rate_up_tangent: f64,
+    rate_up_axial: f64,
+    rate_up_tangent: f64,
     // Rates of the ramping down process
-    _rate_down_axial: f64,
-    _rate_down_tangent: f64,
+    rate_down_axial: f64,
+    rate_down_tangent: f64,
     // Gains
-    _gain_axial: f64,
-    _gain_tangent: f64,
-    _min_gain_axial: f64,
-    _min_gain_tangent: f64,
+    gain_axial: f64,
+    gain_tangent: f64,
+    min_gain_axial: f64,
+    min_gain_tangent: f64,
     // Sample settle time
-    _max_sample_settle: i32,
-    _sample_settle: i32,
+    max_sample_settle: i32,
+    sample_settle: i32,
     pub max_gain: f64,
 }
 
@@ -64,20 +64,20 @@ impl GainSchedular {
     ) -> Self {
         let max_gain = 1.0;
         Self {
-            _rate_up_axial: (max_gain - min_gain_axial) / (num_sample_ramp_up as f64),
-            _rate_up_tangent: (max_gain - min_gain_tangent) / (num_sample_ramp_up as f64),
+            rate_up_axial: (max_gain - min_gain_axial) / (num_sample_ramp_up as f64),
+            rate_up_tangent: (max_gain - min_gain_tangent) / (num_sample_ramp_up as f64),
 
-            _rate_down_axial: (min_gain_axial - max_gain) / (num_sample_ramp_down as f64),
-            _rate_down_tangent: (min_gain_tangent - max_gain) / (num_sample_ramp_down as f64),
+            rate_down_axial: (min_gain_axial - max_gain) / (num_sample_ramp_down as f64),
+            rate_down_tangent: (min_gain_tangent - max_gain) / (num_sample_ramp_down as f64),
 
-            _gain_axial: min_gain_axial,
-            _gain_tangent: min_gain_tangent,
+            gain_axial: min_gain_axial,
+            gain_tangent: min_gain_tangent,
 
-            _min_gain_axial: min_gain_axial,
-            _min_gain_tangent: min_gain_tangent,
+            min_gain_axial,
+            min_gain_tangent,
 
-            _max_sample_settle: max_sample_settle,
-            _sample_settle: max_sample_settle,
+            max_sample_settle,
+            sample_settle: max_sample_settle,
 
             max_gain,
         }
@@ -85,10 +85,10 @@ impl GainSchedular {
 
     /// Reset the internal data.
     pub fn reset(&mut self) {
-        self._gain_axial = self._min_gain_axial;
-        self._gain_tangent = self._min_gain_tangent;
+        self.gain_axial = self.min_gain_axial;
+        self.gain_tangent = self.min_gain_tangent;
 
-        self._sample_settle = self._max_sample_settle;
+        self.sample_settle = self.max_sample_settle;
     }
 
     /// Get the gain values.
@@ -103,9 +103,9 @@ impl GainSchedular {
     pub fn get_gain(&mut self, is_in_position: bool) -> (f64, f64) {
         // Return the current gains in the settling process at the settling
         // period
-        if is_in_position && (self._sample_settle > 0) {
-            self._sample_settle -= 1;
-            return (self._gain_axial, self._gain_tangent);
+        if is_in_position && (self.sample_settle > 0) {
+            self.sample_settle -= 1;
+            return (self.gain_axial, self.gain_tangent);
         }
 
         // Ramp down the gains after the settling process.
@@ -113,30 +113,30 @@ impl GainSchedular {
         // frequency noise in the imaging process.
         // If the mirror is not in position, we will ramp up the gains to the
         // maximum in the slewing process.
-        let is_ramp_down = is_in_position && (self._sample_settle == 0);
+        let is_ramp_down = is_in_position && (self.sample_settle == 0);
 
         // Because we will begin to ramp up the gains, reset the settling period
         if !is_in_position {
-            self._sample_settle = self._max_sample_settle;
+            self.sample_settle = self.max_sample_settle;
         }
 
         // Calculate the new gains
         let rate_axial = if is_ramp_down {
-            self._rate_down_axial
+            self.rate_down_axial
         } else {
-            self._rate_up_axial
+            self.rate_up_axial
         };
         let rate_tangent = if is_ramp_down {
-            self._rate_down_tangent
+            self.rate_down_tangent
         } else {
-            self._rate_up_tangent
+            self.rate_up_tangent
         };
 
-        self._gain_axial = self.calc_next_gain(self._gain_axial, rate_axial, self._min_gain_axial);
-        self._gain_tangent =
-            self.calc_next_gain(self._gain_tangent, rate_tangent, self._min_gain_tangent);
+        self.gain_axial = self.calc_next_gain(self.gain_axial, rate_axial, self.min_gain_axial);
+        self.gain_tangent =
+            self.calc_next_gain(self.gain_tangent, rate_tangent, self.min_gain_tangent);
 
-        (self._gain_axial, self._gain_tangent)
+        (self.gain_axial, self.gain_tangent)
     }
 
     /// Calculate the next gain. The output will be in [min, max].
@@ -204,7 +204,7 @@ mod tests {
 
         schedular.reset();
 
-        assert_eq!(schedular._sample_settle, MAX_SAMPLE_SETTLE);
+        assert_eq!(schedular.sample_settle, MAX_SAMPLE_SETTLE);
 
         // Not in position
         for _ in 0..2 {
@@ -213,8 +213,8 @@ mod tests {
 
         schedular.reset();
 
-        assert_eq!(schedular._gain_axial, MIN_GAIN_AXIAL);
-        assert_eq!(schedular._gain_tangent, MIN_GAIN_TANGENT);
+        assert_eq!(schedular.gain_axial, MIN_GAIN_AXIAL);
+        assert_eq!(schedular.gain_tangent, MIN_GAIN_TANGENT);
     }
 
     #[test]
@@ -222,7 +222,7 @@ mod tests {
         let mut schedular = create_gain_schedular();
 
         // In position in the initial beginning
-        assert_eq!(schedular._sample_settle, MAX_SAMPLE_SETTLE);
+        assert_eq!(schedular.sample_settle, MAX_SAMPLE_SETTLE);
 
         for _ in 0..(MAX_SAMPLE_SETTLE + 1) {
             let (gain_axial_0, gain_tangent_0) = schedular.get_gain(true);
@@ -231,7 +231,7 @@ mod tests {
             assert_eq!(gain_tangent_0, MIN_GAIN_TANGENT);
         }
 
-        assert_eq!(schedular._sample_settle, 0);
+        assert_eq!(schedular.sample_settle, 0);
 
         // Mirror is not in the position, ramp up the gains to the maximum
         let mut gain_axial_up = 0.0;
@@ -243,7 +243,7 @@ mod tests {
         assert_eq!(gain_axial_up, schedular.max_gain);
         assert_eq!(gain_tangent_up, schedular.max_gain);
 
-        assert_eq!(schedular._sample_settle, MAX_SAMPLE_SETTLE);
+        assert_eq!(schedular.sample_settle, MAX_SAMPLE_SETTLE);
 
         // Settling process
         let mut gain_axial_settle = 0.0;
@@ -255,7 +255,7 @@ mod tests {
         assert_eq!(gain_axial_settle, schedular.max_gain);
         assert_eq!(gain_tangent_settle, schedular.max_gain);
 
-        assert_eq!(schedular._sample_settle, 0);
+        assert_eq!(schedular.sample_settle, 0);
 
         // Ramp down to the minimum
         let mut gain_axial_down = 0.0;
@@ -268,6 +268,6 @@ mod tests {
         assert_relative_eq!(gain_axial_down, MIN_GAIN_AXIAL, epsilon = EPSILON);
         assert_relative_eq!(gain_tangent_down, MIN_GAIN_TANGENT, epsilon = EPSILON);
 
-        assert_eq!(schedular._sample_settle, 0);
+        assert_eq!(schedular.sample_settle, 0);
     }
 }

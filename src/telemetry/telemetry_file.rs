@@ -36,61 +36,61 @@ pub struct TelemetryFile {
     // beginning of the telemetry file process.
     pub timestamp: u128,
     // Processed communication voltage in volt.
-    _processed_voltage_communication: f64,
+    processed_voltage_communication: f64,
     // Processed motor voltage in volt.
-    _processed_voltage_motor: f64,
+    processed_voltage_motor: f64,
     // Processed communication current in ampere.
-    _processed_current_communication: f64,
+    processed_current_communication: f64,
     // Processed motor current in ampere.
-    _processed_current_motor: f64,
+    processed_current_motor: f64,
     // Mirror is in position or not.
-    _is_in_position: bool,
+    is_in_position: bool,
     // Actuator steps.
-    _actuator_steps: Vec<i32>,
+    actuator_steps: Vec<i32>,
     // Actuator positions in millimeter.
-    _actuator_positions: Vec<f64>,
+    actuator_positions: Vec<f64>,
     // Gravity look-up table (LUT) forces in Newton.
-    _forces_lut_gravity: Vec<f64>,
+    forces_lut_gravity: Vec<f64>,
     // Temperature LUT forces in Newton.
-    _forces_lut_temperature: Vec<f64>,
+    forces_lut_temperature: Vec<f64>,
     // Applied actuator forces in Newton.
-    _forces_applied: Vec<f64>,
+    forces_applied: Vec<f64>,
     // Measured actuator forces in Newton.
-    _forces_measured: Vec<f64>,
+    forces_measured: Vec<f64>,
     // Hardpoint correction forces in Newton.
-    _forces_hardpoint_correction: Vec<f64>,
+    forces_hardpoint_correction: Vec<f64>,
     // Inner loop controller (ILC) status.
-    _ilc_status: Vec<u8>,
+    ilc_status: Vec<u8>,
     // ILC encoder values.
-    _ilc_encoders: Vec<i32>,
+    ilc_encoders: Vec<i32>,
     // Ring temperature in degree C.
-    _temperature_ring: Vec<f64>,
+    temperature_ring: Vec<f64>,
     // Intake temperature in degree C.
-    _temperature_intake: Vec<f64>,
+    temperature_intake: Vec<f64>,
     // Exhaust temperature in degree C.
-    _temperature_exhaust: Vec<f64>,
+    temperature_exhaust: Vec<f64>,
     // Theta-Z displacement sensors in micron.
-    _displacement_sensors_theta_z: Vec<f64>,
+    displacement_sensors_theta_z: Vec<f64>,
     // Delta-Z displacement sensors in micron.
-    _displacement_sensors_delta_z: Vec<f64>,
+    displacement_sensors_delta_z: Vec<f64>,
     // Mirror position x based on the hardpoints in um.
-    _mirror_position_x: f64,
+    mirror_position_x: f64,
     // Mirror position y based on the hardpoints in um.
-    _mirror_position_y: f64,
+    mirror_position_y: f64,
     // Mirror position z based on the hardpoints in um.
-    _mirror_position_z: f64,
+    mirror_position_z: f64,
     // Mirror rotation x based on the hardpoints in arcsec.
-    _mirror_position_rx: f64,
+    mirror_position_rx: f64,
     // Mirror rotation y based on the hardpoints in arcsec.
-    _mirror_position_ry: f64,
+    mirror_position_ry: f64,
     // Mirror rotation z based on the hardpoints in arcsec.
-    _mirror_position_rz: f64,
+    mirror_position_rz: f64,
     // Raw inclinometer angle in degree.
-    _inclinometer_raw: f64,
+    inclinometer_raw: f64,
     // Processed inclinometer angle in degree.
-    _inclinometer_processed: f64,
+    inclinometer_processed: f64,
     // Cycle time in milliseconds.
-    _cycle_time: u64,
+    cycle_time: u64,
 }
 
 impl TelemetryFile {
@@ -112,47 +112,47 @@ impl TelemetryFile {
             timestamp: 0,
 
             // Power telemetry data
-            _processed_voltage_communication: telemetry_power.power_processed["commVoltage"],
-            _processed_voltage_motor: telemetry_power.power_processed["motorVoltage"],
-            _processed_current_communication: telemetry_power.power_processed["commCurrent"],
-            _processed_current_motor: telemetry_power.power_processed["motorCurrent"],
+            processed_voltage_communication: telemetry_power.power_processed["commVoltage"],
+            processed_voltage_motor: telemetry_power.power_processed["motorVoltage"],
+            processed_current_communication: telemetry_power.power_processed["commCurrent"],
+            processed_current_motor: telemetry_power.power_processed["motorCurrent"],
 
             // Control loop telemetry data
-            _is_in_position: telemetry_control_loop.is_in_position,
+            is_in_position: telemetry_control_loop.is_in_position,
 
-            _actuator_steps: telemetry_control_loop.actuator_steps.clone(),
-            _actuator_positions: telemetry_control_loop.actuator_positions.clone(),
+            actuator_steps: telemetry_control_loop.actuator_steps.clone(),
+            actuator_positions: telemetry_control_loop.actuator_positions.clone(),
 
-            _forces_lut_gravity: telemetry_control_loop.forces["lutGravity"].clone(),
-            _forces_lut_temperature: telemetry_control_loop.forces["lutTemperature"].clone(),
-            _forces_applied: telemetry_control_loop.forces["applied"].clone(),
-            _forces_measured: telemetry_control_loop.forces["measured"].clone(),
-            _forces_hardpoint_correction: telemetry_control_loop.forces["hardpointCorrection"]
+            forces_lut_gravity: telemetry_control_loop.forces["lutGravity"].clone(),
+            forces_lut_temperature: telemetry_control_loop.forces["lutTemperature"].clone(),
+            forces_applied: telemetry_control_loop.forces["applied"].clone(),
+            forces_measured: telemetry_control_loop.forces["measured"].clone(),
+            forces_hardpoint_correction: telemetry_control_loop.forces["hardpointCorrection"]
                 .clone(),
 
-            _ilc_status: telemetry_control_loop.ilc_status.clone(),
-            _ilc_encoders: telemetry_control_loop.ilc_encoders.clone(),
+            ilc_status: telemetry_control_loop.ilc_status.clone(),
+            ilc_encoders: telemetry_control_loop.ilc_encoders.clone(),
 
-            _temperature_ring: telemetry_control_loop.temperature["ring"].clone(),
-            _temperature_intake: telemetry_control_loop.temperature["intake"].clone(),
-            _temperature_exhaust: telemetry_control_loop.temperature["exhaust"].clone(),
+            temperature_ring: telemetry_control_loop.temperature["ring"].clone(),
+            temperature_intake: telemetry_control_loop.temperature["intake"].clone(),
+            temperature_exhaust: telemetry_control_loop.temperature["exhaust"].clone(),
 
-            _displacement_sensors_theta_z: telemetry_control_loop.displacement_sensors["thetaZ"]
+            displacement_sensors_theta_z: telemetry_control_loop.displacement_sensors["thetaZ"]
                 .clone(),
-            _displacement_sensors_delta_z: telemetry_control_loop.displacement_sensors["deltaZ"]
+            displacement_sensors_delta_z: telemetry_control_loop.displacement_sensors["deltaZ"]
                 .clone(),
 
-            _mirror_position_x: telemetry_control_loop.mirror_position["x"],
-            _mirror_position_y: telemetry_control_loop.mirror_position["y"],
-            _mirror_position_z: telemetry_control_loop.mirror_position["z"],
-            _mirror_position_rx: telemetry_control_loop.mirror_position["xRot"],
-            _mirror_position_ry: telemetry_control_loop.mirror_position["yRot"],
-            _mirror_position_rz: telemetry_control_loop.mirror_position["zRot"],
+            mirror_position_x: telemetry_control_loop.mirror_position["x"],
+            mirror_position_y: telemetry_control_loop.mirror_position["y"],
+            mirror_position_z: telemetry_control_loop.mirror_position["z"],
+            mirror_position_rx: telemetry_control_loop.mirror_position["xRot"],
+            mirror_position_ry: telemetry_control_loop.mirror_position["yRot"],
+            mirror_position_rz: telemetry_control_loop.mirror_position["zRot"],
 
-            _inclinometer_raw: telemetry_control_loop.inclinometer["raw"],
-            _inclinometer_processed: telemetry_control_loop.inclinometer["processed"],
+            inclinometer_raw: telemetry_control_loop.inclinometer["raw"],
+            inclinometer_processed: telemetry_control_loop.inclinometer["processed"],
 
-            _cycle_time: telemetry_control_loop.cycle_time,
+            cycle_time: telemetry_control_loop.cycle_time,
         }
     }
 
@@ -216,79 +216,79 @@ mod tests {
 
         let telemetry = TelemetryFile::new(&telemetry_power, &telemetry_control_loop);
 
-        assert!(telemetry._is_in_position);
+        assert!(telemetry.is_in_position);
 
         assert_eq!(
-            telemetry._actuator_steps,
+            telemetry.actuator_steps,
             telemetry_control_loop.actuator_steps
         );
         assert_eq!(
-            telemetry._actuator_positions,
+            telemetry.actuator_positions,
             telemetry_control_loop.actuator_positions
         );
 
         assert_eq!(
-            telemetry._forces_lut_gravity,
+            telemetry.forces_lut_gravity,
             telemetry_control_loop.forces["lutGravity"]
         );
         assert_eq!(
-            telemetry._forces_lut_temperature,
+            telemetry.forces_lut_temperature,
             telemetry_control_loop.forces["lutTemperature"]
         );
         assert_eq!(
-            telemetry._forces_applied,
+            telemetry.forces_applied,
             telemetry_control_loop.forces["applied"]
         );
         assert_eq!(
-            telemetry._forces_measured,
+            telemetry.forces_measured,
             telemetry_control_loop.forces["measured"]
         );
         assert_eq!(
-            telemetry._forces_hardpoint_correction,
+            telemetry.forces_hardpoint_correction,
             telemetry_control_loop.forces["hardpointCorrection"]
         );
 
-        assert_eq!(telemetry._ilc_status, telemetry_control_loop.ilc_status);
-        assert_eq!(telemetry._ilc_encoders, telemetry_control_loop.ilc_encoders);
+        assert_eq!(telemetry.ilc_status, telemetry_control_loop.ilc_status);
+        assert_eq!(telemetry.ilc_encoders, telemetry_control_loop.ilc_encoders);
 
-        assert_eq!(telemetry._processed_voltage_communication, 12.0);
-        assert_eq!(telemetry._processed_voltage_motor, 24.0);
-        assert_eq!(telemetry._processed_current_communication, 1.5);
-        assert_eq!(telemetry._processed_current_motor, 3.0);
+        assert_eq!(telemetry.processed_voltage_communication, 12.0);
+        assert_eq!(telemetry.processed_voltage_motor, 24.0);
+        assert_eq!(telemetry.processed_current_communication, 1.5);
+        assert_eq!(telemetry.processed_current_motor, 3.0);
 
         assert_eq!(
-            telemetry._temperature_ring,
+            telemetry.temperature_ring,
             telemetry_control_loop.temperature["ring"]
         );
         assert_eq!(
-            telemetry._temperature_intake,
+            telemetry.temperature_intake,
             telemetry_control_loop.temperature["intake"]
         );
         assert_eq!(
-            telemetry._temperature_exhaust,
+            telemetry.temperature_exhaust,
             telemetry_control_loop.temperature["exhaust"]
         );
 
         assert_eq!(
-            telemetry._displacement_sensors_theta_z,
+            telemetry.displacement_sensors_theta_z,
             telemetry_control_loop.displacement_sensors["thetaZ"]
         );
         assert_eq!(
-            telemetry._displacement_sensors_delta_z,
+            telemetry.displacement_sensors_delta_z,
             telemetry_control_loop.displacement_sensors["deltaZ"]
         );
 
-        assert_eq!(telemetry._mirror_position_x, 1.0);
-        assert_eq!(telemetry._mirror_position_y, 2.0);
-        assert_eq!(telemetry._mirror_position_z, 3.0);
-        assert_eq!(telemetry._mirror_position_rx, 0.1);
-        assert_eq!(telemetry._mirror_position_ry, 0.2);
-        assert_eq!(telemetry._mirror_position_rz, 0.3);
+        assert_eq!(telemetry.mirror_position_x, 1.0);
+        assert_eq!(telemetry.mirror_position_y, 2.0);
+        assert_eq!(telemetry.mirror_position_z, 3.0);
+        assert_eq!(telemetry.mirror_position_rx, 0.1);
+        assert_eq!(telemetry.mirror_position_ry, 0.2);
+        assert_eq!(telemetry.mirror_position_rz, 0.3);
 
-        assert_eq!(telemetry._inclinometer_raw, 0.5);
-        assert_eq!(telemetry._inclinometer_processed, 0.6);
+        assert_eq!(telemetry.inclinometer_raw, 0.5);
+        assert_eq!(telemetry.inclinometer_processed, 0.6);
 
-        assert_eq!(telemetry._cycle_time, 10);
+        assert_eq!(telemetry.cycle_time, 10);
     }
 
     #[test]

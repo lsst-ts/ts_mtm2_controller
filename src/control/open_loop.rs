@@ -33,9 +33,9 @@ pub struct OpenLoop {
     // Actuators
     pub actuators: Vec<Actuator>,
     // Selected 0-based actuator IDs to do the movement.
-    _selected_actuators: Vec<usize>,
+    selected_actuators: Vec<usize>,
     // Displacement of steps to do the movement.
-    _displacement_steps: Vec<i32>,
+    displacement_steps: Vec<i32>,
 }
 
 impl OpenLoop {
@@ -49,8 +49,8 @@ impl OpenLoop {
             actuators: Actuator::from_cell_mapping_file(Path::new(
                 "config/cell/cell_actuator_mapping.yaml",
             )),
-            _selected_actuators: Vec::new(),
-            _displacement_steps: Vec::new(),
+            selected_actuators: Vec::new(),
+            displacement_steps: Vec::new(),
         }
     }
 
@@ -87,8 +87,8 @@ impl OpenLoop {
         }
 
         self.is_running = true;
-        self._selected_actuators = actuators.to_vec();
-        self._displacement_steps = self.calculate_steps(actuators, displacement, unit);
+        self.selected_actuators = actuators.to_vec();
+        self.displacement_steps = self.calculate_steps(actuators, displacement, unit);
 
         Ok(())
     }
@@ -122,8 +122,8 @@ impl OpenLoop {
     pub fn stop(&mut self) {
         self.is_running = false;
 
-        self._selected_actuators.clear();
-        self._displacement_steps.clear();
+        self.selected_actuators.clear();
+        self.displacement_steps.clear();
     }
 
     /// Pause the movement.
@@ -139,8 +139,8 @@ impl OpenLoop {
     /// # Errors
     /// * The movement is done.
     pub fn resume(&mut self) -> Result<(), &'static str> {
-        let is_able_to_resume = (!self._displacement_steps.is_empty())
-            && self._displacement_steps.iter().any(|step| *step != 0);
+        let is_able_to_resume = (!self.displacement_steps.is_empty())
+            && self.displacement_steps.iter().any(|step| *step != 0);
         if is_able_to_resume {
             self.is_running = true;
             Ok(())
@@ -189,9 +189,9 @@ impl OpenLoop {
 
         // Deside the step to move
         let steps_to_move: Vec<i32> = self
-            ._selected_actuators
+            .selected_actuators
             .iter()
-            .zip(self._displacement_steps.iter())
+            .zip(self.displacement_steps.iter())
             .map(|(idx, step)| {
                 if *idx < NUM_AXIAL_ACTUATOR {
                     clip(*step, -steps_axial, steps_axial)
@@ -201,7 +201,7 @@ impl OpenLoop {
             })
             .collect();
 
-        self._displacement_steps
+        self.displacement_steps
             .iter_mut()
             .zip(steps_to_move.iter())
             .for_each(|(displacement_step, step)| {
@@ -209,13 +209,13 @@ impl OpenLoop {
             });
 
         // Finish the running after the final movement
-        if self._displacement_steps.iter().all(|step| *step == 0) {
+        if self.displacement_steps.iter().all(|step| *step == 0) {
             self.is_running = false;
         }
 
         // // Return the actuator steps to move
         let mut actuator_steps = vec![0; NUM_ACTUATOR];
-        self._selected_actuators
+        self.selected_actuators
             .iter()
             .enumerate()
             .for_each(|(idx, actuator)| {
@@ -265,7 +265,7 @@ mod tests {
         );
 
         assert_eq!(open_loop.is_running, true);
-        assert_eq!(open_loop._displacement_steps, vec![2]);
+        assert_eq!(open_loop.displacement_steps, vec![2]);
     }
 
     #[test]
@@ -292,14 +292,14 @@ mod tests {
     fn test_stop() {
         let mut open_loop = create_open_loop();
         open_loop.is_running = true;
-        open_loop._selected_actuators = vec![10];
-        open_loop._displacement_steps = vec![10];
+        open_loop.selected_actuators = vec![10];
+        open_loop.displacement_steps = vec![10];
 
         open_loop.stop();
 
         assert_eq!(open_loop.is_running, false);
-        assert!(open_loop._selected_actuators.is_empty());
-        assert!(open_loop._displacement_steps.is_empty());
+        assert!(open_loop.selected_actuators.is_empty());
+        assert!(open_loop.displacement_steps.is_empty());
     }
 
     #[test]
@@ -322,7 +322,7 @@ mod tests {
     #[test]
     fn test_resume_success() {
         let mut open_loop = create_open_loop();
-        open_loop._displacement_steps = vec![10];
+        open_loop.displacement_steps = vec![10];
 
         assert_eq!(open_loop.resume(), Ok(()));
         assert_eq!(open_loop.is_running, true);
@@ -371,7 +371,7 @@ mod tests {
         assert_eq!(actuator_steps[73], 3);
 
         assert_eq!(open_loop.is_running, true);
-        assert_eq!(open_loop._displacement_steps[0], 2);
-        assert_eq!(open_loop._displacement_steps[1], 1);
+        assert_eq!(open_loop.displacement_steps[0], 2);
+        assert_eq!(open_loop.displacement_steps[1], 1);
     }
 }

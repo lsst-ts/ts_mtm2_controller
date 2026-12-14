@@ -52,19 +52,19 @@ pub struct DataAcquisition {
     // Data acquisition mode
     pub mode: DataAcquisitionMode,
     // The latest telemetry data from the inner-loop controller (ILC)
-    _latest_telemetry: TelemetryControlLoop,
+    latest_telemetry: TelemetryControlLoop,
     // Sequence ID of the last move actuator steps command. This is used to let
     // the ControlLoopProcess can synchronize the commands and telemetry (as
     // the results of commands).
-    _seq_id_move_actuator_steps: i32,
+    seq_id_move_actuator_steps: i32,
     // Inner-loop controller
-    _ilc: InnerLoopController,
+    ilc: InnerLoopController,
     // The counts of stale data for each ILC. This is used to check if the ILC
     // data is stale for too long.
-    _ilc_stale_data_counts: Vec<i32>,
+    ilc_stale_data_counts: Vec<i32>,
     // FPGA wrapper. This is used to communicate with the FPGA in the real
     // hardware mode.
-    _fpga: FpgaWrapper,
+    fpga: FpgaWrapper,
     // Plant model
     pub plant: Option<MockPlant>,
 }
@@ -98,19 +98,19 @@ impl DataAcquisition {
         };
 
         Self {
-            _fpga: FpgaWrapper::new(config.path_header.as_path()),
+            fpga: FpgaWrapper::new(config.path_header.as_path()),
 
             config,
 
             event_queue: EventQueue::new(),
 
             mode: DataAcquisitionMode::Idle,
-            _latest_telemetry: TelemetryControlLoop::new(),
+            latest_telemetry: TelemetryControlLoop::new(),
 
-            _seq_id_move_actuator_steps: 0,
+            seq_id_move_actuator_steps: 0,
 
-            _ilc: InnerLoopController::new(),
-            _ilc_stale_data_counts: vec![0; NUM_INNER_LOOP_CONTROLLER],
+            ilc: InnerLoopController::new(),
+            ilc_stale_data_counts: vec![0; NUM_INNER_LOOP_CONTROLLER],
 
             plant,
         }
@@ -165,10 +165,10 @@ impl DataAcquisition {
         // Reset the sequence ID and current ILC stale data counts to 0 when
         // switching to Idle mode as we do not read the ILC data in Idle mode.
         if mode == DataAcquisitionMode::Idle {
-            self._seq_id_move_actuator_steps = 0;
+            self.seq_id_move_actuator_steps = 0;
             info!("Reset the sequence ID of the last move actuator steps command to 0.");
 
-            self._ilc_stale_data_counts = vec![0; NUM_INNER_LOOP_CONTROLLER];
+            self.ilc_stale_data_counts = vec![0; NUM_INNER_LOOP_CONTROLLER];
             info!("Reset the current ILC stale data counts to 0.");
         }
 
@@ -237,7 +237,7 @@ impl DataAcquisition {
                 ))
             }
 
-            None => self._fpga.read_power_and_digital_input(),
+            None => self.fpga.read_power_and_digital_input(),
         }
     }
 
@@ -249,7 +249,7 @@ impl DataAcquisition {
         if let Some(plant) = &self.plant {
             plant.digital_output
         } else {
-            self._fpga.digital_output
+            self.fpga.digital_output
         }
     }
 
@@ -261,7 +261,7 @@ impl DataAcquisition {
         let mut telemetry = TelemetryControlLoop::new();
 
         // Put the sequence ID
-        telemetry.seq_id_move_actuator_steps = self._seq_id_move_actuator_steps;
+        telemetry.seq_id_move_actuator_steps = self.seq_id_move_actuator_steps;
 
         // Raw ILC data
         let sleep_time_ilc_reading = self.config.sleep_time_ilc_reading;
@@ -285,7 +285,7 @@ impl DataAcquisition {
                 .temperature
                 .insert(String::from("exhaust"), exhaust);
         } else {
-            telemetry.temperature = self._latest_telemetry.temperature.clone();
+            telemetry.temperature = self.latest_telemetry.temperature.clone();
             warn!(
                 "The temperature readings from ILCs are not valid. Use the cached temperature values.",
             );
@@ -303,7 +303,7 @@ impl DataAcquisition {
                 .displacement_sensors
                 .insert(String::from("deltaZ"), delta_z);
         } else {
-            telemetry.displacement_sensors = self._latest_telemetry.displacement_sensors.clone();
+            telemetry.displacement_sensors = self.latest_telemetry.displacement_sensors.clone();
             warn!(
                 "The displacement sensor readings from ILC are not valid. Use the cached displacement sensor values.",
             );
@@ -320,7 +320,7 @@ impl DataAcquisition {
         } else {
             telemetry.inclinometer.insert(
                 String::from("raw"),
-                self._latest_telemetry.inclinometer["raw"],
+                self.latest_telemetry.inclinometer["raw"],
             );
             warn!(
                 "The inclinometer reading from ILC is not valid. Use the cached inclinometer value.",
@@ -343,9 +343,9 @@ impl DataAcquisition {
         );
 
         // Cache the latest telemetry data
-        self._latest_telemetry = telemetry;
+        self.latest_telemetry = telemetry;
 
-        self._latest_telemetry.clone()
+        self.latest_telemetry.clone()
     }
 
     /// Get all the actuator inner-loop controller (ILC) data.
@@ -410,8 +410,8 @@ impl DataAcquisition {
 
         // Use the cached ILC data if the ILC data is not valid after retrying.
         for idx in &failed_ilc_indices_after_retry {
-            encoder_counts[*idx] = self._latest_telemetry.ilc_encoders[*idx];
-            forces[*idx] = self._latest_telemetry.forces["measured"][*idx];
+            encoder_counts[*idx] = self.latest_telemetry.ilc_encoders[*idx];
+            forces[*idx] = self.latest_telemetry.forces["measured"][*idx];
         }
 
         (
@@ -435,7 +435,7 @@ impl DataAcquisition {
     /// Newton.
     fn get_ilc_data_actuator(&mut self, idx: usize, sleep_time: u64) -> Option<(u8, i32, f64)> {
         let mut frame_payload = Vec::new();
-        if let Some(frame_request) = self._ilc.get_frame_get_force_and_status(idx) {
+        if let Some(frame_request) = self.ilc.get_frame_get_force_and_status(idx) {
             if let Some(plant) = &mut self.plant {
                 frame_payload = plant.request_ilc(frame_request);
 
@@ -446,7 +446,7 @@ impl DataAcquisition {
                 ));
             } else {
                 let config = &self.config;
-                if let Some(payload) = self._fpga.request_ilc(
+                if let Some(payload) = self.fpga.request_ilc(
                     frame_request,
                     1,
                     config.payload_byte["force_and_status"],
@@ -464,7 +464,7 @@ impl DataAcquisition {
             self.record_ilc_exception_code(&frame_payload, frame_request);
         }
 
-        self._ilc
+        self.ilc
             .get_force_and_status_from_frame(&frame_payload)
             .map(|(status, encoder_count, force)| (status, encoder_count, force as f64))
     }
@@ -518,7 +518,7 @@ impl DataAcquisition {
         let mut frame_payload = Vec::new();
         let mut successful_indices = vec![];
         for idx in 0..NUM_ILC_TEMPERATURE_MONITOR_SENSOR {
-            if let Some(frame_request) = self._ilc.get_frame_temperature(idx) {
+            if let Some(frame_request) = self.ilc.get_frame_temperature(idx) {
                 if let Some(plant) = &mut self.plant {
                     frame_payload = plant.request_ilc(frame_request);
 
@@ -529,7 +529,7 @@ impl DataAcquisition {
                     ));
                 } else {
                     let config = &self.config;
-                    match self._fpga.request_ilc(
+                    match self.fpga.request_ilc(
                         frame_request,
                         1,
                         config.payload_byte["temperature"],
@@ -557,7 +557,7 @@ impl DataAcquisition {
                 self.record_ilc_exception_code(&frame_payload, frame_request);
             }
 
-            if let Some(temperature) = self._ilc.get_temperature_from_frame(&frame_payload) {
+            if let Some(temperature) = self.ilc.get_temperature_from_frame(&frame_payload) {
                 temperatures
                     [idx * NUM_TEMPERATURE_PER_FRAME..(idx + 1) * NUM_TEMPERATURE_PER_FRAME]
                     .copy_from_slice(&temperature);
@@ -585,9 +585,9 @@ impl DataAcquisition {
         indices: &[usize],
         readings: &[f32],
     ) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
-        let mut ring = self._latest_telemetry.temperature["ring"].clone();
-        let mut intake = self._latest_telemetry.temperature["intake"].clone();
-        let mut exhaust = self._latest_telemetry.temperature["exhaust"].clone();
+        let mut ring = self.latest_telemetry.temperature["ring"].clone();
+        let mut intake = self.latest_telemetry.temperature["intake"].clone();
+        let mut exhaust = self.latest_telemetry.temperature["exhaust"].clone();
 
         // The mapping is:
         // 0: Mirror (LG2): LG2-1, LG2-2, LG2-3, LG2-4
@@ -636,7 +636,7 @@ impl DataAcquisition {
     /// A tuple containing the theta-Z and delta-Z displacement sensor readings
     /// in micron and a boolean indicating if the read failed.
     fn get_ilc_data_displacement(&mut self, sleep_time: u64) -> (Vec<f64>, Vec<f64>, bool) {
-        let frame_request = self._ilc.get_frame_displacement();
+        let frame_request = self.ilc.get_frame_displacement();
 
         let mut failed_to_read = false;
         let frame_payload;
@@ -653,7 +653,7 @@ impl DataAcquisition {
                 self.config.latency["displacement"] as u64,
             ));
         } else {
-            match self._fpga.request_ilc(
+            match self.fpga.request_ilc(
                 frame_request,
                 1,
                 self.config.payload_byte["displacement"],
@@ -677,15 +677,15 @@ impl DataAcquisition {
 
         self.record_ilc_exception_code(&frame_payload, frame_request);
 
-        if let Some(displacement) = self._ilc.get_displacement_from_frame(&frame_payload) {
+        if let Some(displacement) = self.ilc.get_displacement_from_frame(&frame_payload) {
             let (theta_z, delta_z) =
                 self.rearrange_displacement_sensor_readings_and_unit(&displacement);
             (theta_z, delta_z, failed_to_read)
         } else {
             // Use the cached displacement values if the ILC data is not valid.
             (
-                self._latest_telemetry.displacement_sensors["thetaZ"].clone(),
-                self._latest_telemetry.displacement_sensors["deltaZ"].clone(),
+                self.latest_telemetry.displacement_sensors["thetaZ"].clone(),
+                self.latest_telemetry.displacement_sensors["deltaZ"].clone(),
                 failed_to_read,
             )
         }
@@ -731,7 +731,7 @@ impl DataAcquisition {
     /// A tuple containing the inclinometer angle in degrees and a boolean
     /// indicating if the read failed.
     fn get_ilc_data_inclinometer(&mut self, sleep_time: u64) -> (f64, bool) {
-        let frame_request = self._ilc.get_frame_inclinometer();
+        let frame_request = self.ilc.get_frame_inclinometer();
 
         let mut failed_to_read = false;
         let frame_payload;
@@ -748,7 +748,7 @@ impl DataAcquisition {
                 self.config.latency["inclinometer"] as u64,
             ));
         } else {
-            match self._fpga.request_ilc(
+            match self.fpga.request_ilc(
                 frame_request,
                 1,
                 self.config.payload_byte["inclinometer"],
@@ -772,11 +772,11 @@ impl DataAcquisition {
 
         self.record_ilc_exception_code(&frame_payload, frame_request);
 
-        if let Some(inclinometer_angle) = self._ilc.get_inclinometer_from_frame(&frame_payload) {
+        if let Some(inclinometer_angle) = self.ilc.get_inclinometer_from_frame(&frame_payload) {
             (inclinometer_angle as f64, failed_to_read)
         } else {
             // Use the cached inclinometer value if the ILC data is not valid.
-            (self._latest_telemetry.inclinometer["raw"], failed_to_read)
+            (self.latest_telemetry.inclinometer["raw"], failed_to_read)
         }
     }
 
@@ -807,6 +807,9 @@ impl DataAcquisition {
 
         let mut has_broadcast_issue = false;
         let mut has_fault_actuator = false;
+
+        let mut ilcs_wrong_communication_counter = Vec::new();
+        let mut ilcs_stale = Vec::new();
         for (idx, status) in actuator_ilc_status.iter().enumerate() {
             // Bypass the stale data check for the bypassed actuator
             // ILCs
@@ -820,16 +823,13 @@ impl DataAcquisition {
             let mut has_wrong_communication_counter = false;
             if telemetry.seq_id_move_actuator_steps > 0 {
                 has_wrong_communication_counter =
-                    !self._ilc.is_expected_communication_counter(*status);
+                    !self.ilc.is_expected_communication_counter(*status);
                 if has_wrong_communication_counter && (!has_broadcast_issue) {
                     has_broadcast_issue = true;
                 }
 
                 if has_wrong_communication_counter {
-                    debug!(
-                        "The actuator ILC {} has the wrong communication counter.",
-                        idx
-                    );
+                    ilcs_wrong_communication_counter.push(idx);
                 }
             }
 
@@ -842,6 +842,18 @@ impl DataAcquisition {
             if has_fault && (!has_fault_actuator) {
                 has_fault_actuator = true;
             }
+
+            if has_fault {
+                ilcs_stale.push(idx);
+            }
+        }
+
+        // Log if there are any actuator ILCs with wrong communication counter.
+        if !ilcs_wrong_communication_counter.is_empty() {
+            debug!(
+                "The following actuator ILCs have the wrong communication counter: {:?}.",
+                ilcs_wrong_communication_counter
+            );
         }
 
         // Check the monitor ILCs
@@ -862,6 +874,10 @@ impl DataAcquisition {
                     if has_fault && (!has_fault_monitor) {
                         has_fault_monitor = true;
                     }
+
+                    if has_fault {
+                        ilcs_stale.push(idx);
+                    }
                 }
                 IDX_DISPLACEMENT => {
                     let has_fault = self.update_ilc_stale_data(
@@ -872,6 +888,10 @@ impl DataAcquisition {
 
                     if has_fault && (!has_fault_monitor) {
                         has_fault_monitor = true;
+                    }
+
+                    if has_fault {
+                        ilcs_stale.push(idx);
                     }
                 }
                 IDX_INCLINOMETER => {
@@ -887,10 +907,21 @@ impl DataAcquisition {
 
                     if has_fault {
                         has_fault_inclinometer = true;
+                        ilcs_stale.push(idx);
                     }
                 }
                 _ => {}
             }
+        }
+
+        // Log a warning if there are any ILCs with stale data for a long time.
+        if !ilcs_stale.is_empty() {
+            error!(
+                "The following ILCs have the stale data for a long time: {:?}. \
+                 The following actuator ILCs have the wrong communication \
+                 counter when considered stale: {:?}.",
+                ilcs_stale, ilcs_wrong_communication_counter
+            );
         }
 
         // Add the ILC error code
@@ -966,18 +997,13 @@ impl DataAcquisition {
         max_counter: i32,
     ) -> bool {
         if has_reading_issue {
-            if self._ilc_stale_data_counts[idx] < max_counter {
-                self._ilc_stale_data_counts[idx] += 1;
+            if self.ilc_stale_data_counts[idx] < max_counter {
+                self.ilc_stale_data_counts[idx] += 1;
             }
 
-            let has_long_stale_data = self._ilc_stale_data_counts[idx] >= max_counter;
-            if has_long_stale_data {
-                error!("The ILC {} has the stale data for a long time.", idx);
-            }
-
-            has_long_stale_data
+            self.ilc_stale_data_counts[idx] >= max_counter
         } else {
-            self._ilc_stale_data_counts[idx] = 0;
+            self.ilc_stale_data_counts[idx] = 0;
             false
         }
     }
@@ -1002,7 +1028,7 @@ impl DataAcquisition {
             // before reading the elements.
             let delay_time = ((loop_rate / 1000) as u64) + config.buffer_time_to_clear_fifo_daq;
 
-            self._fpga.init_hardware(
+            self.fpga.init_hardware(
                 &config.path_bitfile,
                 &config.fpga_resource,
                 loop_rate,
@@ -1026,7 +1052,7 @@ impl DataAcquisition {
     pub fn enable_capture_power_data(&self, enable: bool) {
         if !self.is_simulation_mode() {
             match self
-                ._fpga
+                .fpga
                 .write_control_value_bool("controlEnableCapture", enable)
             {
                 Some(()) => (),
@@ -1079,7 +1105,7 @@ impl DataAcquisition {
 
             Some(())
         } else {
-            self._fpga.switch_digital_output(digital_output, status)
+            self.fpga.switch_digital_output(digital_output, status)
         }
     }
 
@@ -1096,7 +1122,7 @@ impl DataAcquisition {
         address: u8,
         mode: InnerLoopControlMode,
     ) -> Option<InnerLoopControlMode> {
-        let frame_request = self._ilc.create_frame_set_mode(address, mode);
+        let frame_request = self.ilc.create_frame_set_mode(address, mode);
 
         let mut frame_payload = Vec::new();
         if self.is_simulation_mode() {
@@ -1105,7 +1131,7 @@ impl DataAcquisition {
             };
         } else {
             let config = &self.config;
-            frame_payload = self._fpga.request_ilc(
+            frame_payload = self.fpga.request_ilc(
                 &frame_request,
                 1,
                 config.payload_byte["ilc_mode"],
@@ -1138,7 +1164,7 @@ impl DataAcquisition {
         address: u8,
         frame: &[u8],
     ) -> Option<InnerLoopControlMode> {
-        let ilc_mode = match self._ilc.get_ilc_mode_from_frame(frame) {
+        let ilc_mode = match self.ilc.get_ilc_mode_from_frame(frame) {
             Some(mode) => mode,
             None => InnerLoopControlMode::Unknown,
         };
@@ -1160,7 +1186,7 @@ impl DataAcquisition {
     /// # Returns
     /// Always Some with the current mode or unknown if not successful.
     pub fn get_ilc_mode(&mut self, address: u8) -> Option<InnerLoopControlMode> {
-        let frame_request = self._ilc.create_frame_get_mode(address);
+        let frame_request = self.ilc.create_frame_get_mode(address);
 
         let mut frame_payload = Vec::new();
         if self.is_simulation_mode() {
@@ -1169,7 +1195,7 @@ impl DataAcquisition {
             }
         } else {
             let config = &self.config;
-            frame_payload = self._fpga.request_ilc(
+            frame_payload = self.fpga.request_ilc(
                 &frame_request,
                 1,
                 config.payload_byte["ilc_mode"],
@@ -1195,7 +1221,7 @@ impl DataAcquisition {
     /// # Returns
     /// Some with the server identifier if successful. Otherwise, None.
     pub fn report_server_id(&mut self, address: u8) -> Option<ServerIdentifier> {
-        let frame_request = self._ilc.create_frame_report_server_id(address);
+        let frame_request = self.ilc.create_frame_report_server_id(address);
 
         let mut frame_payload = Vec::new();
         if self.is_simulation_mode() {
@@ -1204,7 +1230,7 @@ impl DataAcquisition {
             }
         } else {
             let config = &self.config;
-            frame_payload = self._fpga.request_ilc(
+            frame_payload = self.fpga.request_ilc(
                 &frame_request,
                 1,
                 config.payload_byte["server_id"],
@@ -1237,7 +1263,7 @@ impl DataAcquisition {
         &mut self,
         address: u8,
     ) -> Option<(InnerLoopControlMode, u16, u16)> {
-        let frame_request = self._ilc.create_frame_report_server_status(address);
+        let frame_request = self.ilc.create_frame_report_server_status(address);
 
         let mut frame_payload = Vec::new();
         if self.is_simulation_mode() {
@@ -1246,7 +1272,7 @@ impl DataAcquisition {
             }
         } else {
             let config = &self.config;
-            frame_payload = self._fpga.request_ilc(
+            frame_payload = self.fpga.request_ilc(
                 &frame_request,
                 1,
                 config.payload_byte["server_status"],
@@ -1261,7 +1287,7 @@ impl DataAcquisition {
 
         self.record_ilc_exception_code(&frame_payload, &frame_request);
 
-        self._ilc
+        self.ilc
             .get_server_status_from_frame(&frame_payload)
             .inspect(|(mode, status, faults)| {
                 self.event_queue.add_event(Event::get_message_server_status(
@@ -1282,7 +1308,7 @@ impl DataAcquisition {
         &mut self,
         address: u8,
     ) -> Option<(CalibrationData, CalibrationData)> {
-        let frame_request = self._ilc.create_frame_read_calibration_data(address);
+        let frame_request = self.ilc.create_frame_read_calibration_data(address);
 
         let mut frame_payload = Vec::new();
         if self.is_simulation_mode() {
@@ -1291,7 +1317,7 @@ impl DataAcquisition {
             }
         } else {
             let config = &self.config;
-            frame_payload = self._fpga.request_ilc(
+            frame_payload = self.fpga.request_ilc(
                 &frame_request,
                 1,
                 config.payload_byte["calibration_data"],
@@ -1306,7 +1332,7 @@ impl DataAcquisition {
 
         self.record_ilc_exception_code(&frame_payload, &frame_request);
 
-        self._ilc
+        self.ilc
             .get_calibration_data_from_frame(&frame_payload)
             .inspect(|(calibration_data_main, calibration_data_backup)| {
                 self.event_queue
@@ -1331,7 +1357,7 @@ impl DataAcquisition {
     /// # Returns
     /// Some if the ILC is reset successfully. Otherwise, None.
     pub fn reset_ilc(&mut self, address: u8) -> Option<()> {
-        let frame_request = self._ilc.create_frame_reset(address);
+        let frame_request = self.ilc.create_frame_reset(address);
 
         let mut frame_payload = Vec::new();
         if self.is_simulation_mode() {
@@ -1343,7 +1369,7 @@ impl DataAcquisition {
             // the timeout_irq.
             let config = &self.config;
             let latency = config.latency["reset"];
-            frame_payload = self._fpga.request_ilc(
+            frame_payload = self.fpga.request_ilc(
                 &frame_request,
                 1,
                 config.payload_byte["reset"],
@@ -1372,8 +1398,8 @@ impl DataAcquisition {
     /// Some with the current scan rate if successful. Otherwise, None.
     pub fn set_or_get_scan_rate(&mut self, address: u8, scan_rate: Option<u8>) -> Option<u8> {
         let frame_request = match scan_rate {
-            Some(rate) => self._ilc.create_frame_set_scan_rate(address, rate),
-            None => self._ilc.create_frame_get_scan_rate(address),
+            Some(rate) => self.ilc.create_frame_set_scan_rate(address, rate),
+            None => self.ilc.create_frame_get_scan_rate(address),
         };
 
         let mut frame_payload = Vec::new();
@@ -1383,7 +1409,7 @@ impl DataAcquisition {
             }
         } else {
             let config = &self.config;
-            frame_payload = self._fpga.request_ilc(
+            frame_payload = self.fpga.request_ilc(
                 &frame_request,
                 1,
                 config.payload_byte["scan_rate"],
@@ -1404,7 +1430,7 @@ impl DataAcquisition {
         let received_function_code = if self.is_simulation_mode() {
             CODE_SCAN_RATE
         } else {
-            self._fpga
+            self.fpga
                 .read_control_value_u8("indicatorReceivedFunctionCode")?
         };
 
@@ -1439,12 +1465,9 @@ impl DataAcquisition {
         offset: f32,
         sensitivity: f32,
     ) -> Option<()> {
-        let frame_request = self._ilc.create_frame_set_offset_and_sensitivity(
-            address,
-            channel,
-            offset,
-            sensitivity,
-        );
+        let frame_request =
+            self.ilc
+                .create_frame_set_offset_and_sensitivity(address, channel, offset, sensitivity);
 
         let mut frame_payload = Vec::new();
         if self.is_simulation_mode() {
@@ -1456,7 +1479,7 @@ impl DataAcquisition {
             // the timeout_irq.
             let config = &self.config;
             let latency = config.latency["offset_and_sensitivity"];
-            frame_payload = self._fpga.request_ilc(
+            frame_payload = self.fpga.request_ilc(
                 &frame_request,
                 1,
                 config.payload_byte["offset_and_sensitivity"],
@@ -1503,15 +1526,15 @@ impl DataAcquisition {
         }
 
         // Do the actuator movement.
-        self._seq_id_move_actuator_steps = seq_id;
-        let frame_request = self._ilc.create_frame_move_steps(actuator_steps);
+        self.seq_id_move_actuator_steps = seq_id;
+        let frame_request = self.ilc.create_frame_move_steps(actuator_steps);
         if let Some(plant) = &mut self.plant {
             plant.request_ilc(&frame_request);
         } else {
             // No need to put the number of bytes in the payload and the
             // latency for this ILC request as no response frame for this
             // command.
-            self._fpga
+            self.fpga
                 .request_ilc(&frame_request, 1, 0, 0, self.config.timeout_irq)?;
 
             // Sleep for a while to make sure the ILC has processed the command
@@ -1635,8 +1658,8 @@ mod tests {
             })]
         );
 
-        data_acquisition._seq_id_move_actuator_steps = 1;
-        data_acquisition._ilc_stale_data_counts[0] = 5;
+        data_acquisition.seq_id_move_actuator_steps = 1;
+        data_acquisition.ilc_stale_data_counts[0] = 5;
 
         assert!(data_acquisition
             .set_mode(DataAcquisitionMode::Idle)
@@ -1650,8 +1673,8 @@ mod tests {
             })]
         );
 
-        assert_eq!(data_acquisition._seq_id_move_actuator_steps, 0);
-        assert_eq!(data_acquisition._ilc_stale_data_counts[0], 0);
+        assert_eq!(data_acquisition.seq_id_move_actuator_steps, 0);
+        assert_eq!(data_acquisition.ilc_stale_data_counts[0], 0);
 
         // ClosedLoopControl -> Idle
         data_acquisition.set_mode(DataAcquisitionMode::Telemetry);
@@ -1707,7 +1730,7 @@ mod tests {
     #[test]
     fn test_get_telemetry_ilc() {
         let mut data_acquisition = create_data_acquisition(true);
-        data_acquisition._seq_id_move_actuator_steps = 1;
+        data_acquisition.seq_id_move_actuator_steps = 1;
 
         let telemetry = data_acquisition.get_telemetry_ilc();
 
@@ -1738,7 +1761,7 @@ mod tests {
 
         assert_eq!(telemetry.inclinometer["raw"], 90.0);
 
-        assert_eq!(data_acquisition._latest_telemetry, telemetry);
+        assert_eq!(data_acquisition.latest_telemetry, telemetry);
     }
 
     #[test]
@@ -1805,7 +1828,7 @@ mod tests {
 
         // Bypassed actuator ILCs should not be checked for stale data
         // Bit 4-7 is the broadcast communication counter
-        let current_communication_counter = data_acquisition._ilc.communication_counter << 4;
+        let current_communication_counter = data_acquisition.ilc.communication_counter << 4;
         telemetry.ilc_status = vec![current_communication_counter; NUM_ACTUATOR];
         telemetry.ilc_status[1] = 0x00;
         telemetry.ilc_status[2] = 0x00;
@@ -1816,7 +1839,7 @@ mod tests {
         }
 
         assert_eq!(
-            data_acquisition._ilc_stale_data_counts,
+            data_acquisition.ilc_stale_data_counts,
             vec![0; NUM_INNER_LOOP_CONTROLLER]
         );
         assert!(telemetry.ilc_error_codes.is_empty());
@@ -1825,7 +1848,7 @@ mod tests {
         telemetry.ilc_status[0] = 0x00;
         data_acquisition.check_ilc_stale_data(&mut telemetry, &[], &[], false, false);
 
-        assert_eq!(data_acquisition._ilc_stale_data_counts[0], 1);
+        assert_eq!(data_acquisition.ilc_stale_data_counts[0], 1);
         assert_eq!(
             telemetry.ilc_error_codes,
             vec![ErrorCode::IgnoreWarnBroadcast,]
@@ -1839,7 +1862,7 @@ mod tests {
         }
 
         assert_eq!(
-            data_acquisition._ilc_stale_data_counts[0],
+            data_acquisition.ilc_stale_data_counts[0],
             ilc_stale_data_limit
         );
         assert!(telemetry
@@ -1856,7 +1879,7 @@ mod tests {
         data_acquisition.check_ilc_stale_data(&mut telemetry, &[], &[], false, false);
 
         assert_eq!(
-            data_acquisition._ilc_stale_data_counts,
+            data_acquisition.ilc_stale_data_counts,
             vec![0; NUM_INNER_LOOP_CONTROLLER]
         );
         assert!(telemetry.ilc_error_codes.is_empty());
@@ -1865,13 +1888,13 @@ mod tests {
     #[test]
     fn test_check_ilc_stale_data_read_actuator() {
         let mut data_acquisition = create_data_acquisition(true);
-        data_acquisition._ilc.communication_counter = 0;
+        data_acquisition.ilc.communication_counter = 0;
 
         let mut telemetry = TelemetryControlLoop::new();
         data_acquisition.check_ilc_stale_data(&mut telemetry, &[0, 1], &[], false, false);
 
-        assert_eq!(data_acquisition._ilc_stale_data_counts[0], 1);
-        assert_eq!(data_acquisition._ilc_stale_data_counts[1], 1);
+        assert_eq!(data_acquisition.ilc_stale_data_counts[0], 1);
+        assert_eq!(data_acquisition.ilc_stale_data_counts[1], 1);
         assert_eq!(
             telemetry.ilc_error_codes,
             vec![ErrorCode::IgnoreWarnStaleData]
@@ -1893,19 +1916,19 @@ mod tests {
     #[test]
     fn test_check_ilc_stale_data_read_monitor() {
         let mut data_acquisition = create_data_acquisition(true);
-        data_acquisition._ilc.communication_counter = 0;
+        data_acquisition.ilc.communication_counter = 0;
         data_acquisition.mode = DataAcquisitionMode::Telemetry;
 
         let mut telemetry = TelemetryControlLoop::new();
         data_acquisition.check_ilc_stale_data(&mut telemetry, &[], &[0], true, true);
 
-        assert_eq!(data_acquisition._ilc_stale_data_counts[NUM_ACTUATOR], 1);
+        assert_eq!(data_acquisition.ilc_stale_data_counts[NUM_ACTUATOR], 1);
         assert_eq!(
-            data_acquisition._ilc_stale_data_counts[NUM_INNER_LOOP_CONTROLLER - 2],
+            data_acquisition.ilc_stale_data_counts[NUM_INNER_LOOP_CONTROLLER - 2],
             1
         );
         assert_eq!(
-            data_acquisition._ilc_stale_data_counts[NUM_INNER_LOOP_CONTROLLER - 1],
+            data_acquisition.ilc_stale_data_counts[NUM_INNER_LOOP_CONTROLLER - 1],
             1
         );
         assert_eq!(
@@ -1942,20 +1965,20 @@ mod tests {
 
         // Test with reading issue
         assert!(!data_acquisition.update_ilc_stale_data(0, true, 3));
-        assert_eq!(data_acquisition._ilc_stale_data_counts[0], 1);
+        assert_eq!(data_acquisition.ilc_stale_data_counts[0], 1);
 
         // Test with reading issue for too long
         assert!(!data_acquisition.update_ilc_stale_data(0, true, 3));
-        assert_eq!(data_acquisition._ilc_stale_data_counts[0], 2);
+        assert_eq!(data_acquisition.ilc_stale_data_counts[0], 2);
 
         for _ in 0..5 {
             assert!(data_acquisition.update_ilc_stale_data(0, true, 3));
-            assert_eq!(data_acquisition._ilc_stale_data_counts[0], 3);
+            assert_eq!(data_acquisition.ilc_stale_data_counts[0], 3);
         }
 
         // Test without reading issue
         assert!(!data_acquisition.update_ilc_stale_data(0, false, 3));
-        assert_eq!(data_acquisition._ilc_stale_data_counts[0], 0);
+        assert_eq!(data_acquisition.ilc_stale_data_counts[0], 0);
     }
 
     #[test]

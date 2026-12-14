@@ -45,10 +45,10 @@ pub struct ControlLoop {
     // Is the mirror or the surrogate.
     pub is_mirror: bool,
     // Control loops
-    _closed_loop: ClosedLoop,
-    _open_loop: OpenLoop,
+    closed_loop: ClosedLoop,
+    open_loop: OpenLoop,
     // Closed-loop control mode.
-    _mode: ClosedLoopControlMode,
+    mode: ClosedLoopControlMode,
     // Configuration.
     pub config: Config,
     // Mirror is in position or not.
@@ -58,15 +58,15 @@ pub struct ControlLoop {
     // Applied force in Newton.
     pub applied_force: Vec<f64>,
     // Current hardpoint displacements in meter.
-    _current_hardpoint_displacement: Vec<f64>,
+    current_hardpoint_displacement: Vec<f64>,
     // Steps to position the mirror.
     pub steps_position_mirror: Vec<i32>,
     // Events to publish
     pub event_queue: EventQueue,
     // Steps to move the actuators
-    _steps_to_move_actuators: Option<Vec<i32>>,
+    steps_to_move_actuators: Option<Vec<i32>>,
     // Is the simulation mode enabled or not.
-    _is_simulation_mode: bool,
+    is_simulation_mode: bool,
 }
 
 impl ControlLoop {
@@ -84,16 +84,16 @@ impl ControlLoop {
         Self {
             is_mirror,
 
-            _closed_loop: Self::create_closed_loop(
+            closed_loop: Self::create_closed_loop(
                 config.control_frequency,
                 is_mirror,
                 Path::new(config.filename.as_str()),
                 &config.hardpoints,
                 &config.cell_geometry.loc_act_axial,
             ),
-            _open_loop: OpenLoop::new(),
+            open_loop: OpenLoop::new(),
 
-            _mode: ClosedLoopControlMode::Idle,
+            mode: ClosedLoopControlMode::Idle,
 
             config: config.clone(),
 
@@ -101,15 +101,15 @@ impl ControlLoop {
             external_elevation_angle: 0.0,
             applied_force: vec![0.0; NUM_ACTUATOR],
 
-            _current_hardpoint_displacement: vec![0.0; NUM_HARDPOINTS],
+            current_hardpoint_displacement: vec![0.0; NUM_HARDPOINTS],
 
             steps_position_mirror: vec![0; NUM_ACTUATOR],
 
             event_queue: EventQueue::new(),
 
-            _steps_to_move_actuators: None,
+            steps_to_move_actuators: None,
 
-            _is_simulation_mode: is_simulation_mode,
+            is_simulation_mode,
         }
     }
 
@@ -118,14 +118,14 @@ impl ControlLoop {
     /// # Arguments
     /// * `mode` - The control mode to be set.
     pub fn update_control_mode(&mut self, mode: ClosedLoopControlMode) {
-        self._mode = mode;
+        self.mode = mode;
         info!("Control mode is set to: {:?}.", mode);
 
-        if self._mode == ClosedLoopControlMode::Idle {
+        if self.mode == ClosedLoopControlMode::Idle {
             self.reset_steps();
             self.reset_force();
 
-            self._steps_to_move_actuators = None;
+            self.steps_to_move_actuators = None;
 
             debug!(
                 "The control loop is in idle mode. The active movement steps and forces are reset to 0."
@@ -145,7 +145,7 @@ impl ControlLoop {
     /// # Returns
     /// The control mode.
     pub fn get_control_mode(&self) -> ClosedLoopControlMode {
-        self._mode
+        self.mode
     }
 
     /// Create a closed-loop.
@@ -295,7 +295,7 @@ impl ControlLoop {
     /// Ok if the configuration is updated successfully. Otherwise, an error
     /// message.
     pub fn update_config(&mut self, config: Config) -> Result<(), &'static str> {
-        if self._mode == ClosedLoopControlMode::ClosedLoop {
+        if self.mode == ClosedLoopControlMode::ClosedLoop {
             return Err("The control loop can not be in closed-loop mode.");
         }
 
@@ -318,10 +318,10 @@ impl ControlLoop {
             &self.config.cell_geometry.loc_act_axial,
         );
 
-        self._closed_loop.kinfl = kdc;
-        self._closed_loop.kdc = kdc;
+        self.closed_loop.kinfl = kdc;
+        self.closed_loop.kdc = kdc;
 
-        self._closed_loop.hd_comp = hd_comp;
+        self.closed_loop.hd_comp = hd_comp;
     }
 
     /// Step the control loop.
@@ -334,7 +334,7 @@ impl ControlLoop {
     /// If not in simulation mode.
     pub fn step(&mut self, telemetry: &mut TelemetryControlLoop) {
         // In idle mode, do nothing.
-        if self._mode == ClosedLoopControlMode::Idle {
+        if self.mode == ClosedLoopControlMode::Idle {
             return;
         }
 
@@ -344,7 +344,7 @@ impl ControlLoop {
         let demanded_force = self.get_demanded_force(telemetry);
         let config = &self.config;
         let (steps_closed_loop_control, hardpoint_correction, is_in_position) =
-            self._closed_loop.calc_actuator_steps(
+            self.closed_loop.calc_actuator_steps(
                 &demanded_force,
                 &telemetry.forces["measured"],
                 &config.hardpoints,
@@ -358,17 +358,17 @@ impl ControlLoop {
 
         // In telemetry only mode or there is still the steps to move, do
         // nothing after updating the telemetry.
-        if (self._mode == ClosedLoopControlMode::TelemetryOnly)
-            || self._steps_to_move_actuators.is_some()
+        if (self.mode == ClosedLoopControlMode::TelemetryOnly)
+            || self.steps_to_move_actuators.is_some()
         {
             return;
         }
 
         // Do the open-loop control.
         let mut steps: Vec<i32> = vec![0; NUM_ACTUATOR];
-        if self._mode == ClosedLoopControlMode::OpenLoop {
+        if self.mode == ClosedLoopControlMode::OpenLoop {
             if let Ok(actuator_steps) = self
-                ._open_loop
+                .open_loop
                 .get_steps_to_move(config.step_limit["axial"], config.step_limit["tangent"])
             {
                 steps = actuator_steps;
@@ -376,7 +376,7 @@ impl ControlLoop {
         }
 
         // Do the closed-loop control.
-        if self._mode == ClosedLoopControlMode::ClosedLoop {
+        if self.mode == ClosedLoopControlMode::ClosedLoop {
             // Do the clipping for the active movement steps.
             for (idx, step) in steps.iter_mut().enumerate().take(NUM_ACTUATOR) {
                 if idx < NUM_AXIAL_ACTUATOR {
@@ -407,7 +407,7 @@ impl ControlLoop {
         }
 
         // Cache the steps of actuator movement
-        self._steps_to_move_actuators = Some(steps);
+        self.steps_to_move_actuators = Some(steps);
     }
 
     /// Take the steps to move the actuators.
@@ -415,7 +415,7 @@ impl ControlLoop {
     /// # Returns
     /// Option of the vector of steps to move the actuators.
     pub fn take_steps_to_move_actuators(&mut self) -> Option<Vec<i32>> {
-        self._steps_to_move_actuators.take()
+        self.steps_to_move_actuators.take()
     }
 
     /// Process the telemetry data.
@@ -443,7 +443,7 @@ impl ControlLoop {
             .enumerate()
             .for_each(|(idx, encoder)| {
                 let (step, position) =
-                    self._open_loop.actuators[idx].encoder_to_step_and_position(*encoder);
+                    self.open_loop.actuators[idx].encoder_to_step_and_position(*encoder);
                 telemetry.actuator_steps[idx] = step;
                 telemetry.actuator_positions[idx] = position;
             });
@@ -486,7 +486,7 @@ impl ControlLoop {
             &self.config.cell_geometry.loc_act_tangent,
             self.config.cell_geometry.radius_act_tangent,
             &self.config.hardpoints,
-            &self._current_hardpoint_displacement,
+            &self.current_hardpoint_displacement,
             &self.config.disp_hardpoint_home,
         ) {
             // Need to update the unit from "m to um" and "rad to arcsec".
@@ -516,7 +516,7 @@ impl ControlLoop {
         }
 
         // Simulate IMS readings
-        if self._is_simulation_mode {
+        if self.is_simulation_mode {
             let (theta_z, delta_z) = MockPlant::calculate_ims_readings(
                 &self.config.disp_matrix_inv,
                 &self.config.disp_offset,
@@ -705,7 +705,7 @@ impl ControlLoop {
     /// Current hardpoint displacements in meter.
     fn set_current_hardpoint_displacement(&mut self, actuator_positions: &[f64]) {
         // Change the unit from millimeter to meter.
-        self._current_hardpoint_displacement = self
+        self.current_hardpoint_displacement = self
             .config
             .hardpoints
             .iter()
@@ -761,7 +761,7 @@ impl ControlLoop {
 
     /// Reset the active movement steps.
     pub fn reset_steps(&mut self) {
-        self._open_loop.stop();
+        self.open_loop.stop();
         self.steps_position_mirror = vec![0; NUM_ACTUATOR];
     }
 
@@ -790,7 +790,7 @@ impl ControlLoop {
         ry: f64,
         rz: f64,
     ) -> Result<(), &'static str> {
-        if self._mode != ClosedLoopControlMode::ClosedLoop {
+        if self.mode != ClosedLoopControlMode::ClosedLoop {
             return Err("The control loop needs to be in closed-loop mode.");
         }
 
@@ -818,7 +818,7 @@ impl ControlLoop {
             .enumerate()
             .map(|(idx, hp)| {
                 displacments_xyz[*hp] + config.disp_hardpoint_home[idx]
-                    - self._current_hardpoint_displacement[idx]
+                    - self.current_hardpoint_displacement[idx]
             })
             .collect();
 
@@ -828,7 +828,7 @@ impl ControlLoop {
             .hardpoints
             .iter()
             .zip(hardpoints_displacement.iter())
-            .map(|(idx, x)| self._open_loop.actuators[*idx].displacement_to_step(x * m_to_mm))
+            .map(|(idx, x)| self.open_loop.actuators[*idx].displacement_to_step(x * m_to_mm))
             .collect();
 
         // Update the active steps
@@ -851,7 +851,7 @@ impl ControlLoop {
             return Err("The length of the force vector should be 78.");
         }
 
-        if self._mode != ClosedLoopControlMode::ClosedLoop {
+        if self.mode != ClosedLoopControlMode::ClosedLoop {
             return Err("The control loop needs to be in closed-loop mode.");
         }
 
@@ -885,21 +885,21 @@ impl ControlLoop {
         displacement: f64,
         unit: ActuatorDisplacementUnit,
     ) -> Result<(), &'static str> {
-        if self._mode != ClosedLoopControlMode::OpenLoop {
+        if self.mode != ClosedLoopControlMode::OpenLoop {
             return Err("The control loop needs to be in open-loop mode.");
         }
 
         match command {
-            CommandActuator::Start => self._open_loop.start(actuators, displacement, unit),
+            CommandActuator::Start => self.open_loop.start(actuators, displacement, unit),
             CommandActuator::Stop => {
-                self._open_loop.stop();
+                self.open_loop.stop();
                 Ok(())
             }
             CommandActuator::Pause => {
-                self._open_loop.pause();
+                self.open_loop.pause();
                 Ok(())
             }
-            CommandActuator::Resume => self._open_loop.resume(),
+            CommandActuator::Resume => self.open_loop.resume(),
         }
     }
 }
@@ -969,7 +969,7 @@ mod tests {
         cycle_times: i32,
         mode: ClosedLoopControlMode,
     ) -> TelemetryControlLoop {
-        control_loop._mode = mode;
+        control_loop.mode = mode;
 
         let mut telemetry = TelemetryControlLoop::new();
         for _ in 0..cycle_times {
@@ -1004,11 +1004,11 @@ mod tests {
         assert_eq!(control_loop.external_elevation_angle, 0.0);
         assert_eq!(control_loop.applied_force, vec![0.0; NUM_ACTUATOR]);
         assert_eq!(
-            control_loop._current_hardpoint_displacement,
+            control_loop.current_hardpoint_displacement,
             vec![0.0; NUM_HARDPOINTS]
         );
 
-        assert!(control_loop._is_simulation_mode);
+        assert!(control_loop.is_simulation_mode);
     }
 
     #[test]
@@ -1018,7 +1018,7 @@ mod tests {
         // Test to update to the closed-loop control mode.
         control_loop.update_control_mode(ClosedLoopControlMode::ClosedLoop);
 
-        assert_eq!(control_loop._mode, ClosedLoopControlMode::ClosedLoop);
+        assert_eq!(control_loop.mode, ClosedLoopControlMode::ClosedLoop);
         assert_eq!(
             control_loop.event_queue.get_events_and_clear(),
             vec![
@@ -1034,12 +1034,12 @@ mod tests {
         );
 
         // Test to update to the idle mode.
-        control_loop._steps_to_move_actuators = Some(vec![1; NUM_ACTUATOR]);
+        control_loop.steps_to_move_actuators = Some(vec![1; NUM_ACTUATOR]);
 
         control_loop.update_control_mode(ClosedLoopControlMode::Idle);
 
-        assert_eq!(control_loop._mode, ClosedLoopControlMode::Idle);
-        assert_eq!(control_loop._steps_to_move_actuators, None);
+        assert_eq!(control_loop.mode, ClosedLoopControlMode::Idle);
+        assert_eq!(control_loop.steps_to_move_actuators, None);
     }
 
     #[test]
@@ -1048,7 +1048,7 @@ mod tests {
 
         assert_eq!(control_loop.get_control_mode(), ClosedLoopControlMode::Idle);
 
-        control_loop._mode = ClosedLoopControlMode::OpenLoop;
+        control_loop.mode = ClosedLoopControlMode::OpenLoop;
         assert_eq!(
             control_loop.get_control_mode(),
             ClosedLoopControlMode::OpenLoop
@@ -1101,7 +1101,7 @@ mod tests {
 
         // Should fail to update the config when the control loop is in
         // closed-loop mode.
-        control_loop._mode = ClosedLoopControlMode::ClosedLoop;
+        control_loop.mode = ClosedLoopControlMode::ClosedLoop;
         assert_eq!(
             control_loop.update_config(config),
             Err("The control loop can not be in closed-loop mode.")
@@ -1121,10 +1121,10 @@ mod tests {
 
         control_loop.update_matrices_hardpoints();
 
-        assert_eq!(control_loop._closed_loop.kinfl, kdc);
-        assert_eq!(control_loop._closed_loop.kdc, kdc);
+        assert_eq!(control_loop.closed_loop.kinfl, kdc);
+        assert_eq!(control_loop.closed_loop.kdc, kdc);
 
-        assert_eq!(control_loop._closed_loop.hd_comp, hd_comp);
+        assert_eq!(control_loop.closed_loop.hd_comp, hd_comp);
     }
 
     #[test]
@@ -1337,7 +1337,7 @@ mod tests {
 
         control_loop.set_current_hardpoint_displacement(&actuator_positions);
         assert_eq!(
-            control_loop._current_hardpoint_displacement,
+            control_loop.current_hardpoint_displacement,
             vec![0.005, 0.015, 0.025, 0.073, 0.075, 0.077]
         );
     }
@@ -1363,7 +1363,7 @@ mod tests {
         );
 
         // Should succeed if in closed-loop mode
-        control_loop._mode = ClosedLoopControlMode::ClosedLoop;
+        control_loop.mode = ClosedLoopControlMode::ClosedLoop;
 
         assert!(control_loop
             .handle_position_mirror(1.0, 1.0, 1.0, 1.0, 1.0, 1.0)
@@ -1423,7 +1423,7 @@ mod tests {
     #[test]
     fn test_apply_force_success() {
         let mut control_loop = create_control_loop(true);
-        control_loop._mode = ClosedLoopControlMode::ClosedLoop;
+        control_loop.mode = ClosedLoopControlMode::ClosedLoop;
 
         let force = vec![10.0; NUM_ACTUATOR];
         assert_eq!(control_loop.apply_force(&force), Ok(()));
@@ -1576,7 +1576,7 @@ mod tests {
         );
 
         // Should succeed if in open-loop mode
-        control_loop._mode = ClosedLoopControlMode::OpenLoop;
+        control_loop.mode = ClosedLoopControlMode::OpenLoop;
 
         // Get the initial actuator step
         let step_init = telemetry.actuator_steps[1];
@@ -1613,7 +1613,7 @@ mod tests {
         );
 
         // Pause the movement
-        control_loop._mode = ClosedLoopControlMode::OpenLoop;
+        control_loop.mode = ClosedLoopControlMode::OpenLoop;
         assert_eq!(
             control_loop.move_actuators(
                 CommandActuator::Pause,
@@ -1641,7 +1641,7 @@ mod tests {
         assert_eq!(step_pause, step_move);
 
         // Resume the movement
-        control_loop._mode = ClosedLoopControlMode::OpenLoop;
+        control_loop.mode = ClosedLoopControlMode::OpenLoop;
         assert_eq!(
             control_loop.move_actuators(
                 CommandActuator::Resume,
@@ -1667,10 +1667,10 @@ mod tests {
         let step_resume = telemetry.actuator_steps[1];
 
         assert_eq!(step_resume - step_pause, 20);
-        assert!(!control_loop._open_loop.is_running);
+        assert!(!control_loop.open_loop.is_running);
 
         // Stop the movement
-        control_loop._mode = ClosedLoopControlMode::OpenLoop;
+        control_loop.mode = ClosedLoopControlMode::OpenLoop;
         assert_eq!(
             control_loop.move_actuators(
                 CommandActuator::Stop,

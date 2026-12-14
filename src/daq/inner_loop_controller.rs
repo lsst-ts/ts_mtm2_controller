@@ -29,20 +29,20 @@ use crate::constants::{
 };
 use crate::daq::calibration_data::CalibrationData;
 use crate::enums::InnerLoopControlMode;
-use crate::utility::get_f32_values_from_u8_array;
+use ts_control_utils::utility::{calculate_modbus_crc_and_update_frame, get_values_from_u8_array};
 
 pub struct InnerLoopController {
     // Cyclic redundancy check (CRC) calculator for the inner-loop controller
     // (ILC) communication.
-    _crc: Crc<u16>,
+    crc: Crc<u16>,
     // Frames to get the force and status from ILC for all actuators.
-    _frames_get_force_and_status: [[u8; 4]; NUM_ACTUATOR],
+    frames_get_force_and_status: [[u8; 4]; NUM_ACTUATOR],
     // Frames to get the temperature monitor sensor data from ILC.
-    _frames_temperature: [[u8; 4]; 4],
+    frames_temperature: [[u8; 4]; 4],
     // Frames to get the displacement monitor sensor data from ILC.
-    _frame_displacement: [u8; 4],
+    frame_displacement: [u8; 4],
     // Frames to get the inclinometer monitor sensor data from ILC.
-    _frame_inclinometer: [u8; 4],
+    frame_inclinometer: [u8; 4],
     // Communication counter 0-15 with the ILC.
     pub communication_counter: u8,
 }
@@ -86,13 +86,12 @@ impl InnerLoopController {
         );
 
         Self {
-            _crc: CRC_ALGORITHM,
+            crc: CRC_ALGORITHM,
 
-            _frames_get_force_and_status: frames_get_force_and_status,
-            _frames_temperature: frames_temperature,
-            _frame_displacement: frame_displacement,
-            _frame_inclinometer: frame_inclinometer,
-
+            frames_get_force_and_status,
+            frames_temperature,
+            frame_displacement,
+            frame_inclinometer,
             communication_counter: 0x0F,
         }
     }
@@ -111,7 +110,7 @@ impl InnerLoopController {
         let mut frame = [0; 4];
         frame[0] = Self::to_one_based_address(address);
         frame[1] = CODE_FORCE_REQUEST;
-        Self::calculate_crc_and_update_frame(crc, &mut frame);
+        calculate_modbus_crc_and_update_frame(crc, &mut frame);
 
         frame
     }
@@ -128,32 +127,6 @@ impl InnerLoopController {
         address + 1
     }
 
-    /// Calculate the cyclic redundancy check (CRC) checksum for the given
-    /// frame and update it.
-    ///
-    /// # Arguments
-    /// * `crc` - The CRC calculator to compute the checksum.
-    /// * `frame` - The frame to be updated with the CRC checksum (final two
-    ///   bytes).
-    ///
-    /// # Panics
-    /// Panics if the frame length is less than 3 bytes, as at least 1 byte of
-    /// data and 2 bytes for CRC are required.
-    pub fn calculate_crc_and_update_frame(crc: &Crc<u16>, frame: &mut [u8]) {
-        let length = frame.len();
-        if length < 3 {
-            panic!("Modbus frame must have at least 3 bytes to accommodate data and CRC.");
-        }
-
-        let checksum = crc.checksum(&frame[..length - 2]);
-
-        // Convert to Little-Endian (Low byte first)
-        let crc_bytes = checksum.to_le_bytes();
-
-        frame[length - 2] = crc_bytes[0];
-        frame[length - 1] = crc_bytes[1];
-    }
-
     /// Create a frame to get the monitor sensor data from the inner-loop
     /// controller (ILC) for a given address.
     ///
@@ -168,7 +141,7 @@ impl InnerLoopController {
         let mut frame = [0; 4];
         frame[0] = Self::to_one_based_address(address);
         frame[1] = CODE_MONITOR_SENSOR;
-        Self::calculate_crc_and_update_frame(crc, &mut frame);
+        calculate_modbus_crc_and_update_frame(crc, &mut frame);
 
         frame
     }
@@ -184,7 +157,7 @@ impl InnerLoopController {
     /// the force and status of the ILC. Returns `None` if the address is out
     /// of bounds.
     pub fn get_frame_get_force_and_status(&self, address: usize) -> Option<&[u8; 4]> {
-        self._frames_get_force_and_status.get(address)
+        self.frames_get_force_and_status.get(address)
     }
 
     /// Get the precomputed frame to get the temperature monitor sensor data from
@@ -202,7 +175,7 @@ impl InnerLoopController {
     /// the temperature monitor sensor data of the ILC. Returns `None` if the address is out
     /// of bounds.
     pub fn get_frame_temperature(&self, address: usize) -> Option<&[u8; 4]> {
-        self._frames_temperature.get(address)
+        self.frames_temperature.get(address)
     }
 
     /// Get the precomputed frame to get the displacement data from the
@@ -212,7 +185,7 @@ impl InnerLoopController {
     /// A reference to the byte array representing the frame to get the
     /// displacement data of the ILC.
     pub fn get_frame_displacement(&self) -> &[u8; 4] {
-        &self._frame_displacement
+        &self.frame_displacement
     }
 
     /// Get the precomputed frame to get the inclinometer data from the
@@ -222,7 +195,7 @@ impl InnerLoopController {
     /// A reference to the byte array representing the frame to get the
     /// inclinometer data of the ILC.
     pub fn get_frame_inclinometer(&self) -> &[u8; 4] {
-        &self._frame_inclinometer
+        &self.frame_inclinometer
     }
 
     /// Create a frame to get the mode of the inner-loop controller (ILC).
@@ -250,7 +223,7 @@ impl InnerLoopController {
         frame[1] = CODE_ILC_MODE;
         frame[2..4].copy_from_slice(&Self::get_mode_value(mode).to_be_bytes());
 
-        Self::calculate_crc_and_update_frame(&self._crc, &mut frame);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame);
 
         frame
     }
@@ -324,7 +297,7 @@ impl InnerLoopController {
             .enumerate()
             .for_each(|(index, step)| frame[index + 3] = *step as u8);
 
-        Self::calculate_crc_and_update_frame(&self._crc, &mut frame);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame);
 
         frame
     }
@@ -367,7 +340,7 @@ impl InnerLoopController {
         frame[0] = Self::to_one_based_address(address);
         frame[1] = code;
 
-        Self::calculate_crc_and_update_frame(&self._crc, &mut frame);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame);
 
         frame
     }
@@ -425,7 +398,7 @@ impl InnerLoopController {
         frame[1] = CODE_SCAN_RATE;
         frame[2] = scan_rate;
 
-        Self::calculate_crc_and_update_frame(&self._crc, &mut frame);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame);
 
         frame
     }
@@ -455,7 +428,7 @@ impl InnerLoopController {
         frame[3..7].copy_from_slice(&offset.to_be_bytes());
         frame[7..11].copy_from_slice(&sensitivity.to_be_bytes());
 
-        Self::calculate_crc_and_update_frame(&self._crc, &mut frame);
+        calculate_modbus_crc_and_update_frame(&self.crc, &mut frame);
 
         frame
     }
@@ -594,7 +567,7 @@ impl InnerLoopController {
             return None;
         }
 
-        get_f32_values_from_u8_array::<4>(frame)
+        get_values_from_u8_array::<f32, 4>(frame)
     }
 
     /// Get the displacement values from a received frame.
@@ -616,7 +589,7 @@ impl InnerLoopController {
             return None;
         }
 
-        get_f32_values_from_u8_array::<12>(frame)
+        get_values_from_u8_array::<f32, 12>(frame)
     }
 
     /// Get the inclinometer value from a received frame.
@@ -723,27 +696,6 @@ impl InnerLoopController {
             CalibrationData::from_frame(&frame[48..96])?,
         ))
     }
-
-    /// Verify the cyclic redundancy check (CRC) of a received frame.
-    ///
-    /// # Arguments
-    /// * `frame` - The received frame to be verified.
-    ///
-    /// # Returns
-    /// `true` if the CRC is valid, `false` otherwise.
-    pub fn verify_crc(&self, frame: &[u8]) -> bool {
-        // Not enough data for CRC-16 (2 bytes) + at least 1 byte of data
-        let frame_length = frame.len();
-        if frame_length < 3 {
-            return false;
-        }
-
-        let data = &frame[..frame_length - 2];
-        let crc_received = u16::from_le_bytes([frame[frame_length - 2], frame[frame_length - 1]]);
-        let crc_calculated = self._crc.checksum(data);
-
-        crc_received == crc_calculated
-    }
 }
 
 #[cfg(test)]
@@ -754,43 +706,43 @@ mod tests {
     fn test_new() {
         let ilc = InnerLoopController::new();
 
-        assert_eq!(ilc._frames_get_force_and_status.len(), NUM_ACTUATOR);
+        assert_eq!(ilc.frames_get_force_and_status.len(), NUM_ACTUATOR);
         assert_eq!(
-            ilc._frames_get_force_and_status[1],
+            ilc.frames_get_force_and_status[1],
             [0x02, CODE_FORCE_REQUEST, 0x41, 0x21]
         );
 
         assert_eq!(
-            ilc._frames_temperature[0],
+            ilc.frames_temperature[0],
             [0x4F, CODE_MONITOR_SENSOR, 0x34, 0x7F]
         );
         assert_eq!(
-            ilc._frames_temperature[3],
+            ilc.frames_temperature[3],
             [0x52, CODE_MONITOR_SENSOR, 0x3D, 0x2F]
         );
         assert_eq!(
-            ilc._frame_displacement,
+            ilc.frame_displacement,
             [0x53, CODE_MONITOR_SENSOR, 0x3C, 0xBF]
         );
         assert_eq!(
-            ilc._frame_inclinometer,
+            ilc.frame_inclinometer,
             [0x54, CODE_MONITOR_SENSOR, 0x3E, 0x8F]
         );
     }
 
     #[test]
-    fn test_calculate_crc_and_update_frame() {
+    fn test_calculate_modbus_crc_and_update_frame() {
         let ilc = InnerLoopController::new();
 
         // Check the CRC calculation matches the
         // "MB FPGA Serial Modbus Data Unit to String.vi" in ts_mtm2_cell.
         let mut frame_1 = [1, 2, 3, 4, 0, 0];
-        InnerLoopController::calculate_crc_and_update_frame(&ilc._crc, &mut frame_1);
+        calculate_modbus_crc_and_update_frame(&ilc.crc, &mut frame_1);
 
         assert_eq!(frame_1, [1, 2, 3, 4, 0xA1, 0x2B]);
 
         let mut frame_2 = [1, 2, 3, 4, 0, 0, 0];
-        InnerLoopController::calculate_crc_and_update_frame(&ilc._crc, &mut frame_2);
+        calculate_modbus_crc_and_update_frame(&ilc.crc, &mut frame_2);
 
         assert_eq!(frame_2, [1, 2, 3, 4, 0, 0xEA, 0xB8]);
     }
@@ -799,10 +751,10 @@ mod tests {
         expected = "Modbus frame must have at least 3 bytes to accommodate data and CRC."
     )]
     #[test]
-    fn test_calculate_crc_and_update_frame_panic() {
+    fn test_calculate_modbus_crc_and_update_frame_panic() {
         let ilc = InnerLoopController::new();
 
-        InnerLoopController::calculate_crc_and_update_frame(&ilc._crc, &mut [0; 2]);
+        calculate_modbus_crc_and_update_frame(&ilc.crc, &mut [0; 2]);
     }
 
     #[test]
@@ -1249,22 +1201,5 @@ mod tests {
 
         // Invalid frame length
         assert!(ilc.get_calibration_data_from_frame(&[0x00]).is_none());
-    }
-
-    #[test]
-    fn test_verify_crc() {
-        // Success
-        let ilc = InnerLoopController::new();
-        let frame = ilc.create_frame_get_mode(0x01);
-
-        assert!(ilc.verify_crc(&frame));
-
-        // Fail, corrupt the address
-        let mut invalid_frame = frame.clone();
-        invalid_frame[0] = 0x03;
-        assert!(!ilc.verify_crc(&invalid_frame));
-
-        // Fail, no enough data
-        assert!(!ilc.verify_crc(&[0x01, 0x01]));
     }
 }

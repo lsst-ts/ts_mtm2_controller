@@ -21,25 +21,11 @@
 
 use strum::IntoEnumIterator;
 use strum_macros::{AsRefStr, EnumIter, FromRepr, VariantNames};
-use ts_control_utils::enums::BitEnum;
+use ts_control_utils::{enums::BitEnum, impl_bit_enum};
 
-impl BitEnum<u64> for ErrorCode {
-    fn value(&self) -> u64 {
-        *self as u64
-    }
-}
-
-impl BitEnum<u8> for DigitalOutput {
-    fn value(&self) -> u8 {
-        *self as u8
-    }
-}
-
-impl BitEnum<u32> for DigitalInput {
-    fn value(&self) -> u32 {
-        *self as u32
-    }
-}
+impl_bit_enum!(u64 => ErrorCode);
+impl_bit_enum!(u8 => DigitalOutput);
+impl_bit_enum!(u32 => DigitalInput);
 
 /// Commander status.
 #[derive(FromRepr, Debug, PartialEq, Clone, Copy, Hash, Eq, VariantNames, AsRefStr)]
