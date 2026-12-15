@@ -19,7 +19,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use log::{error, info};
 use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::fs::File;
@@ -112,7 +111,7 @@ impl Controller {
                 commander == Commander::CSC,
             ));
 
-        info!("Commander set to {:?}.", commander);
+        log::info!("Commander set to {:?}.", commander);
 
         Some(())
     }
@@ -157,7 +156,7 @@ impl Controller {
         let mut config = self.error_handler.config_control_loop.clone();
         config.hardpoints = hardpoints.to_vec();
 
-        info!("Set the hardpoints to {:?}.", hardpoints);
+        log::info!("Set the hardpoints to {:?}.", hardpoints);
 
         self.send_config_to_control_loop_and_update(config)
     }
@@ -176,7 +175,9 @@ impl Controller {
     /// Some if the configuration is sent. Otherwise, None.
     pub fn send_config_to_control_loop_and_update(&mut self, config: Config) -> Option<()> {
         if self.status.mode_control_loop == ClosedLoopControlMode::ClosedLoop {
-            error!("Cannot send configuration to control loop when the mode is closed-loop mode.");
+            log::error!(
+                "Cannot send configuration to control loop when the mode is closed-loop mode."
+            );
 
             return None;
         }
@@ -232,7 +233,7 @@ impl Controller {
         let parent = lut_dir_current.parent()?;
         let lut_dir_new = parent.join(file);
         if !lut_dir_new.exists() {
-            error!(
+            log::error!(
                 "Configuration directory does not exist: {}",
                 lut_dir_new.display()
             );
@@ -267,7 +268,7 @@ impl Controller {
             return None;
         }
 
-        info!("Enable the open-loop maximum limit: {}.", enable);
+        log::info!("Enable the open-loop maximum limit: {}.", enable);
 
         // Update the configuration.
         let mut config = self.error_handler.config_control_loop.clone();
@@ -318,7 +319,7 @@ impl Controller {
         if (!power_system[&PowerType::Communication].is_power_on())
             || (!power_system[&PowerType::Motor].is_power_on())
         {
-            error!(
+            log::error!(
                 "Cannot switch the force balance system when the power systems are not powered on."
             );
 
@@ -488,7 +489,7 @@ impl Controller {
         if self.status.summary_faults_status != summary_faults_status {
             self.status.summary_faults_status = summary_faults_status;
 
-            info!("Summary faults status is {:#X}.", summary_faults_status);
+            log::info!("Summary faults status is {:#X}.", summary_faults_status);
 
             return Some(());
         }
@@ -507,7 +508,7 @@ impl Controller {
         if self.status.is_interlock_on != is_interlock_on {
             self.status.is_interlock_on = is_interlock_on;
 
-            info!("Interlock status is {:?}.", is_interlock_on);
+            log::info!("Interlock status is {:?}.", is_interlock_on);
 
             return Some(());
         }
@@ -543,7 +544,7 @@ impl Controller {
         if self.status.digital_input != digital_input {
             self.status.digital_input = digital_input;
 
-            info!("Digital input updated to {:#X}.", digital_input);
+            log::info!("Digital input updated to {:#X}.", digital_input);
 
             return Some(());
         }
@@ -679,7 +680,7 @@ impl Controller {
                 ))
                 .is_err()
             {
-                error!(
+                log::error!(
                     "Failed to set the data acquisition mode to be {:?}.",
                     new_mode_daq
                 );
@@ -803,7 +804,7 @@ impl Controller {
             }
 
             None => {
-                error!("No effective telemetry available to set the mirror home.");
+                log::error!("No effective telemetry available to set the mirror home.");
                 None
             }
         }

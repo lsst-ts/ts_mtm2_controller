@@ -19,7 +19,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use log::info;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{
@@ -216,7 +215,7 @@ impl CommandTelemetryServer {
 
     /// Run the monitoring of the connection status.
     pub fn run_monitor_loop(&mut self) {
-        info!(
+        log::info!(
             "{} command-telemetry server starts to monitor the connection status.",
             self.name.as_ref()
         );
@@ -231,7 +230,7 @@ impl CommandTelemetryServer {
                     .try_send(Event::get_message_tcp_ip_connected(are_connected))
                     .is_err()
                 {
-                    info!(
+                    log::info!(
                         "{} command-telemetry server failed to send the connection status.",
                         self.name.as_ref()
                     );
@@ -243,7 +242,7 @@ impl CommandTelemetryServer {
 
         self.stop();
 
-        info!(
+        log::info!(
             "{} command-telemetry server stops the monitoring of connection status.",
             self.name.as_ref()
         );

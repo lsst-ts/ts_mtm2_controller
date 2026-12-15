@@ -19,7 +19,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use log::{debug, info};
 use nalgebra::SMatrix;
 use std::path::Path;
 
@@ -119,7 +118,7 @@ impl ControlLoop {
     /// * `mode` - The control mode to be set.
     pub fn update_control_mode(&mut self, mode: ClosedLoopControlMode) {
         self.mode = mode;
-        info!("Control mode is set to: {:?}.", mode);
+        log::info!("Control mode is set to: {:?}.", mode);
 
         if self.mode == ClosedLoopControlMode::Idle {
             self.reset_steps();
@@ -127,7 +126,7 @@ impl ControlLoop {
 
             self.steps_to_move_actuators = None;
 
-            debug!(
+            log::debug!(
                 "The control loop is in idle mode. The active movement steps and forces are reset to 0."
             );
         }

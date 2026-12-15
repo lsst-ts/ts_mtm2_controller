@@ -19,7 +19,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use log::error;
 use serde_json::Value;
 use std::path::Path;
 
@@ -93,7 +92,7 @@ impl Command for CommandSetTemperatureOffset {
         // Get the reference temperature.
         let ref_temperature = message["ring"].as_array()?;
         if ref_temperature.len() != NUM_TEMPERATURE_RING {
-            error!(
+            log::error!(
                 "Reference number of the ring temperatures needs to be: {NUM_TEMPERATURE_RING}."
             );
 
@@ -314,7 +313,7 @@ impl Command for CommandSetHardpointList {
         // Get the hardpoints.
         let hardpoints = message["actuators"].as_array()?;
         if hardpoints.len() != NUM_HARDPOINTS {
-            error!("Number of hardpoints needs to be: {NUM_HARDPOINTS}.");
+            log::error!("Number of hardpoints needs to be: {NUM_HARDPOINTS}.");
 
             return None;
         }

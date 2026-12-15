@@ -19,7 +19,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use log::error;
 use serde_json::Value;
 
 use crate::control::control_loop::ControlLoop;
@@ -112,7 +111,7 @@ impl CommandSchema {
                         command_status = CommandStatus::Success;
                     }
                     None => {
-                        error!("Command execution failed: {message}");
+                        log::error!("Command execution failed: {message}");
 
                         command_status = CommandStatus::Fail;
                     }
@@ -122,7 +121,7 @@ impl CommandSchema {
             }
         }
 
-        error!("Unknown command: {message}");
+        log::error!("Unknown command: {message}");
 
         acknowledge_command(CommandStatus::Fail, sequence_id)
     }

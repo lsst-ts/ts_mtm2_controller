@@ -20,7 +20,6 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 use flexi_logger::LoggerHandle;
-use log::{error, info, warn};
 use signal_hook::{
     consts::{SIGINT, SIGTERM},
     flag::register,
@@ -62,14 +61,14 @@ pub fn run(
     } else {
         "hardware mode"
     };
-    info!("Run the M2 control system in {mode}.");
+    log::info!("Run the M2 control system in {mode}.");
 
     // Read the FPGA bitfile status and safety module status.
     let config_file = Path::new("config/parameters_app.yaml");
 
     if !is_simulation_mode {
         let sleep_time_wait_for_labview = get_parameter(config_file, "sleep_time_wait_for_labview");
-        info!("Wait for {sleep_time_wait_for_labview} seconds for the LabVIEW startup execution to finish.");
+        log::info!("Wait for {sleep_time_wait_for_labview} seconds for the LabVIEW startup execution to finish.");
         sleep(Duration::from_secs(sleep_time_wait_for_labview));
 
         let labview_errlog_path: String = get_parameter(config_file, "labview_errlog_path");
@@ -101,7 +100,9 @@ pub fn run(
     let processes_are_running = match model.run_processes() {
         Ok(_) => true,
         Err(err) => {
-            error!("Terminating the main loop due to the error when running the processes: {err}");
+            log::error!(
+                "Terminating the main loop due to the error when running the processes: {err}"
+            );
             false
         }
     };
@@ -109,19 +110,21 @@ pub fn run(
     // Run the main loop
     while processes_are_running && !model.stop.load(Ordering::Relaxed) {
         if let Err(err) = model.step() {
-            error!("Terminating the main loop due to the error when stepping the model: {err}");
+            log::error!(
+                "Terminating the main loop due to the error when stepping the model: {err}"
+            );
             break;
         }
     }
 
-    info!("Stopping the M2 control system...");
+    log::info!("Stopping the M2 control system...");
 
     // Stop the servers
     model.stop();
 
     // Wait for all the threads to stop and log the messages
     sleep(Duration::from_millis(1000));
-    info!("M2 control system should be stopped.");
+    log::info!("M2 control system should be stopped.");
 }
 
 /// Read the LabVIEW errlog.txt to get the statuses of FPGA bitfile and safety
@@ -136,7 +139,7 @@ pub fn run(
 /// None if the file does not exist.
 fn read_labview_errlog(filepath: &Path, last_lines_to_read: usize) -> Option<Vec<String>> {
     if filepath.exists() {
-        info!(
+        log::info!(
             "Read the statuses of FPGA bitfile and safety module in LabVIEW: {:?}.",
             filepath
         );
@@ -152,22 +155,22 @@ fn read_labview_errlog(filepath: &Path, last_lines_to_read: usize) -> Option<Vec
             for line in last_lines.iter().rev() {
                 let parts: Vec<&str> = line.split('\t').collect();
                 if parts.len() < 3 {
-                    warn!("Invalid line in LabVIEW errlog.txt: {line}");
+                    log::warn!("Invalid line in LabVIEW errlog.txt: {line}");
                     continue;
                 }
                 let message = format!("{} ({})", parts[2], reformat_timestamp(parts[0], parts[1]));
 
-                info!("{}", message);
+                log::info!("{}", message);
 
                 messages.push(message);
             }
         }
 
-        info!("Finished the reading of LabVIEW errlog.txt.");
+        log::info!("Finished the reading of LabVIEW errlog.txt.");
 
         Some(messages)
     } else {
-        warn!(
+        log::warn!(
             "LabVIEW errlog.txt does not exist. Please check the path: {:?}.",
             filepath
         );

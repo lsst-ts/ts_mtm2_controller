@@ -19,7 +19,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use log::{debug, error, info};
 use serde_json::Value;
 use std::{
     collections::HashMap,
@@ -145,7 +144,7 @@ impl Model {
         let config_file = Path::new("config/parameters_app.yaml");
 
         let lut: String = get_parameter(config_file, "lut");
-        info!("The look-up table of the {lut} is loaded.");
+        log::info!("The look-up table of the {lut} is loaded.");
 
         let (sender_to_model, receiver_to_model) = sync_channel(BOUND_SYNC_CHANNEL);
 
@@ -350,10 +349,10 @@ impl Model {
         self.ports
             .insert("csc_telemetry".to_string(), tcp_port_telemetry_csc);
 
-        info!(
+        log::info!(
             "GUI command port: {tcp_port_command_gui}, GUI telemetry port: {tcp_port_telemetry_gui}."
         );
-        info!(
+        log::info!(
             "CSC command port: {tcp_port_command_csc}, CSC telemetry port: {tcp_port_telemetry_csc}."
         );
 
@@ -466,7 +465,7 @@ impl Model {
         let is_mirror = get_parameter(config_file, "is_mirror");
 
         let mode = if is_mirror { "mirror" } else { "surrogate" };
-        info!("The control parameters of the {mode} is applied.");
+        log::info!("The control parameters of the {mode} is applied.");
 
         // Run the control loop
         let mut control_loop_process = ControlLoopProcess::new(
@@ -812,7 +811,7 @@ impl Model {
             }
 
             Err(_) => {
-                info!("All senders to the model are dropped.")
+                log::info!("All senders to the model are dropped.")
             }
         }
 
@@ -839,13 +838,13 @@ impl Model {
         source: Commander,
         sender_to_tcp: &SyncSender<Vec<Value>>,
     ) -> bool {
-        debug!("Process the message: {message}.");
+        log::debug!("Process the message: {message}.");
 
         let name = get_message_name(message);
         if is_command(&name) {
             // Fail the command if the source is CSC but the commander is GUI
             if (controller.commander == Commander::GUI) && (source == Commander::CSC) {
-                error!(
+                log::error!(
                     "The command {name} from CSC is rejected because the current commander is GUI."
                 );
                 let _ = sender_to_tcp.try_send(vec![acknowledge_command(
@@ -916,7 +915,7 @@ impl Model {
                 // Lost all the connections, transition to the safe mode and set
                 // the related error code.
                 if !controller.status.has_connection() {
-                    info!("Lost all the connections. Transition to the safe mode.");
+                    log::info!("Lost all the connections. Transition to the safe mode.");
 
                     controller.error_handler.add_error(ErrorCode::FaultCrioComm);
                     controller.transition_to_safe_mode();
@@ -994,13 +993,13 @@ impl Model {
             && ((mode == ClosedLoopControlMode::OpenLoop)
                 || (mode == ClosedLoopControlMode::ClosedLoop))
         {
-            info!("There is a fault in the control system. Change the control mode to be telemetry only.");
+            log::info!("There is a fault in the control system. Change the control mode to be telemetry only.");
             if self
                 .controller
                 .update_closed_loop_control_mode(ClosedLoopControlMode::TelemetryOnly)
                 .is_none()
             {
-                error!("Failed to change the control mode to be telemetry only when there is the fault. Stopping the control system...");
+                log::error!("Failed to change the control mode to be telemetry only when there is the fault. Stopping the control system...");
 
                 self.stop();
             };
@@ -1101,7 +1100,7 @@ impl Model {
                     .update_internal_status_power_system_and_check_error(event)
                     .is_none()
                 {
-                    debug!("Failed to update the power system status: {event}.");
+                    log::debug!("Failed to update the power system status: {event}.");
                 }
             } else if name == "closedLoopControlMode" {
                 if self
@@ -1109,7 +1108,7 @@ impl Model {
                     .update_internal_status_mode_control_loop_and_set_daq_mode(event)
                     .is_none()
                 {
-                    debug!("Failed to update the closed-loop control mode: {event}.");
+                    log::debug!("Failed to update the closed-loop control mode: {event}.");
                 }
             } else if name == "innerLoopControlMode" {
                 if self
@@ -1117,7 +1116,7 @@ impl Model {
                     .update_internal_status_ilc_mode(event)
                     .is_none()
                 {
-                    debug!("Failed to update the inner-loop control mode: {event}.");
+                    log::debug!("Failed to update the inner-loop control mode: {event}.");
                 }
             } else if name == "dataAcquisitionMode"
                 && self
@@ -1125,7 +1124,7 @@ impl Model {
                     .update_internal_status_mode_data_acquisition(event)
                     .is_none()
             {
-                debug!("Failed to update the data acquisition mode: {event}.");
+                log::debug!("Failed to update the data acquisition mode: {event}.");
             }
         }
     }

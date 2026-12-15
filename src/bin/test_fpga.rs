@@ -20,7 +20,6 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 use flexi_logger::Logger;
-use log::info;
 
 use run_m2::constants::CODE_FORCE_REQUEST;
 use run_m2::daq::{config_data_acquisition::ConfigDataAcquisition, fpga_wrapper::FpgaWrapper};
@@ -34,7 +33,7 @@ fn main() {
         eprintln!("Failed to initialize logger: {error}");
     }
 
-    info!("Begin to test the FPGA.");
+    log::info!("Begin to test the FPGA.");
 
     let config = ConfigDataAcquisition::new();
     let mut fpga_wrapper = FpgaWrapper::new(config.path_header.as_path());
@@ -51,13 +50,13 @@ fn main() {
         1000,
     );
 
-    info!("Hardware initialized.");
+    log::info!("Hardware initialized.");
 
     // Read the NiFpga_portSerialMasterSlave_ControlBool_ILC_Comm_Power_On
     let name = "controlIlcCommPowerOn";
     let mut control_bool_ilc_comm_power_on = fpga_wrapper.read_control_value_bool(name).unwrap();
 
-    info!(
+    log::info!(
         "NiFpga_portSerialMasterSlave_ControlBool_ILC_Comm_Power_On (init): {}",
         control_bool_ilc_comm_power_on
     );
@@ -70,7 +69,7 @@ fn main() {
 
     // Read the value back
     control_bool_ilc_comm_power_on = fpga_wrapper.read_control_value_bool(name).unwrap();
-    info!(
+    log::info!(
         "NiFpga_portSerialMasterSlave_ControlBool_ILC_Comm_Power_On (after write): {}",
         control_bool_ilc_comm_power_on
     );
@@ -83,7 +82,7 @@ fn main() {
 
     // Read the value back
     control_bool_ilc_comm_power_on = fpga_wrapper.read_control_value_bool(name).unwrap();
-    info!(
+    log::info!(
         "NiFpga_portSerialMasterSlave_ControlBool_ILC_Comm_Power_On (after reset): {}",
         control_bool_ilc_comm_power_on
     );
@@ -92,7 +91,7 @@ fn main() {
     let mut control_enable_capture = fpga_wrapper
         .read_control_value_bool("controlEnableCapture")
         .unwrap();
-    info!(
+    log::info!(
         "NiFpga_portSerialMasterSlave_ControlBool_Enable_Capture (init): {}",
         control_enable_capture
     );
@@ -103,7 +102,7 @@ fn main() {
     control_enable_capture = fpga_wrapper
         .read_control_value_bool("controlEnableCapture")
         .unwrap();
-    info!(
+    log::info!(
         "NiFpga_portSerialMasterSlave_ControlBool_Enable_Capture (after write): {}",
         control_enable_capture
     );
@@ -123,7 +122,7 @@ fn main() {
 
     // Read the power data from the FIFO
     let power_data = fpga_wrapper.read_power_and_digital_input().unwrap();
-    info!("Power data read from the DAQ FIFO: {:?}", power_data);
+    log::info!("Power data read from the DAQ FIFO: {:?}", power_data);
 
     // Read the ILC frame (should fail)
     let ilc_frame = fpga_wrapper.request_ilc(
@@ -133,10 +132,10 @@ fn main() {
         1000,
         config.timeout_irq,
     );
-    info!(
+    log::info!(
         "ILC frame read: {:?}. The None is expected due to no response from the ILC.",
         ilc_frame
     );
 
-    info!("End of FPGA test.");
+    log::info!("End of FPGA test.");
 }

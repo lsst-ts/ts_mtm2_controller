@@ -1343,7 +1343,7 @@ dependencies = [
 
 [[package]]
 name = "run_m2"
-version = "0.5.12"
+version = "0.5.13"
 dependencies = [
  "approx",
  "chrono",

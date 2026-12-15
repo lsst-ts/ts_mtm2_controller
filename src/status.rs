@@ -21,8 +21,6 @@
 
 use std::collections::{HashMap, HashSet};
 
-use log::info;
-
 use crate::constants::NUM_INNER_LOOP_CONTROLLER;
 use crate::enums::{
     ClosedLoopControlMode, Commander, DataAcquisitionMode, InnerLoopControlMode, PowerSystemState,
@@ -155,7 +153,7 @@ impl Status {
 
     /// Reset the inner loop controller (ILC) modes to unknown.
     pub fn reset_ilc_modes(&mut self) {
-        info!("Resetting all ILC modes to unknown.");
+        log::info!("Resetting all ILC modes to unknown.");
 
         self.ilc_modes = vec![InnerLoopControlMode::Unknown; NUM_INNER_LOOP_CONTROLLER];
     }

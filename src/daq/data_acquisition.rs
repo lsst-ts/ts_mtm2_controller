@@ -19,7 +19,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use log::{debug, error, info, warn};
 use std::path::Path;
 use std::thread::sleep;
 use std::time::Duration;
@@ -147,9 +146,10 @@ impl DataAcquisition {
             (DataAcquisitionMode::ClosedLoopControl, DataAcquisitionMode::Telemetry) => {}
             (DataAcquisitionMode::ClosedLoopControl, DataAcquisitionMode::Idle) => {}
             _ => {
-                error!(
+                log::error!(
                     "Invalid data acquisition mode transition from {:?} to {:?}.",
-                    self.mode, mode
+                    self.mode,
+                    mode
                 );
 
                 return None;
@@ -160,16 +160,16 @@ impl DataAcquisition {
         self.event_queue
             .add_event(Event::get_message_data_acquisition_mode(mode));
 
-        info!("Set the data acquisition mode to: {:?}.", mode);
+        log::info!("Set the data acquisition mode to: {:?}.", mode);
 
         // Reset the sequence ID and current ILC stale data counts to 0 when
         // switching to Idle mode as we do not read the ILC data in Idle mode.
         if mode == DataAcquisitionMode::Idle {
             self.seq_id_move_actuator_steps = 0;
-            info!("Reset the sequence ID of the last move actuator steps command to 0.");
+            log::info!("Reset the sequence ID of the last move actuator steps command to 0.");
 
             self.ilc_stale_data_counts = vec![0; NUM_INNER_LOOP_CONTROLLER];
-            info!("Reset the current ILC stale data counts to 0.");
+            log::info!("Reset the current ILC stale data counts to 0.");
         }
 
         Some(())
@@ -286,7 +286,7 @@ impl DataAcquisition {
                 .insert(String::from("exhaust"), exhaust);
         } else {
             telemetry.temperature = self.latest_telemetry.temperature.clone();
-            warn!(
+            log::warn!(
                 "The temperature readings from ILCs are not valid. Use the cached temperature values.",
             );
         }
@@ -304,7 +304,7 @@ impl DataAcquisition {
                 .insert(String::from("deltaZ"), delta_z);
         } else {
             telemetry.displacement_sensors = self.latest_telemetry.displacement_sensors.clone();
-            warn!(
+            log::warn!(
                 "The displacement sensor readings from ILC are not valid. Use the cached displacement sensor values.",
             );
         }
@@ -322,7 +322,7 @@ impl DataAcquisition {
                 String::from("raw"),
                 self.latest_telemetry.inclinometer["raw"],
             );
-            warn!(
+            log::warn!(
                 "The inclinometer reading from ILC is not valid. Use the cached inclinometer value.",
             );
         }
@@ -402,7 +402,7 @@ impl DataAcquisition {
         }
 
         if !failed_ilc_indices_after_retry.is_empty() {
-            debug!(
+            log::debug!(
                 "Failed to read the actuator ILC data for the indices after retrying: {:?}.",
                 failed_ilc_indices_after_retry
             );
@@ -479,9 +479,10 @@ impl DataAcquisition {
     /// `true` if an exception code was recorded, `false` otherwise.
     fn record_ilc_exception_code(&self, frame_payload: &[u8], frame_request: &[u8]) -> bool {
         if frame_payload.len() == 1 {
-            warn!(
+            log::warn!(
                 "Received the ILC exception code: {} for the request frame {:?}.",
-                frame_payload[0], frame_request
+                frame_payload[0],
+                frame_request
             );
 
             return true;
@@ -542,7 +543,7 @@ impl DataAcquisition {
 
                             failed_to_read.push(idx);
 
-                            debug!(
+                            log::debug!(
                                 "Failed to read the temperature ILC data for the index {}.",
                                 idx
                             );
@@ -666,7 +667,7 @@ impl DataAcquisition {
 
                     failed_to_read = true;
 
-                    debug!("Failed to read the displacement ILC data.");
+                    log::debug!("Failed to read the displacement ILC data.");
                 }
             }
 
@@ -761,7 +762,7 @@ impl DataAcquisition {
 
                     failed_to_read = true;
 
-                    debug!("Failed to read the inclinometer ILC data.");
+                    log::debug!("Failed to read the inclinometer ILC data.");
                 }
             }
 
@@ -850,7 +851,7 @@ impl DataAcquisition {
 
         // Log if there are any actuator ILCs with wrong communication counter.
         if !ilcs_wrong_communication_counter.is_empty() {
-            debug!(
+            log::debug!(
                 "The following actuator ILCs have the wrong communication counter: {:?}.",
                 ilcs_wrong_communication_counter
             );
@@ -916,11 +917,12 @@ impl DataAcquisition {
 
         // Log a warning if there are any ILCs with stale data for a long time.
         if !ilcs_stale.is_empty() {
-            error!(
+            log::error!(
                 "The following ILCs have the stale data for a long time: {:?}. \
                  The following actuator ILCs have the wrong communication \
                  counter when considered stale: {:?}.",
-                ilcs_stale, ilcs_wrong_communication_counter
+                ilcs_stale,
+                ilcs_wrong_communication_counter
             );
         }
 
@@ -1056,7 +1058,7 @@ impl DataAcquisition {
                 .write_control_value_bool("controlEnableCapture", enable)
             {
                 Some(()) => (),
-                None => error!("Failed to enable to capture the power data: {:?}", enable),
+                None => log::error!("Failed to enable to capture the power data: {:?}", enable),
             }
         }
     }
@@ -1509,7 +1511,7 @@ impl DataAcquisition {
     pub fn move_actuator_steps(&mut self, seq_id: i32, actuator_steps: &[i8]) -> Option<()> {
         // Check the input
         if actuator_steps.len() != NUM_ACTUATOR {
-            error!(
+            log::error!(
                 "The length of the actuator steps ({}) is not equal to the number of actuators ({}).",
                 actuator_steps.len(),
                 NUM_ACTUATOR
@@ -1520,7 +1522,7 @@ impl DataAcquisition {
 
         // Check the mode
         if self.mode == DataAcquisitionMode::Idle {
-            error!("Cannot move actuator steps in {:?} mode.", self.mode);
+            log::error!("Cannot move actuator steps in {:?} mode.", self.mode);
 
             return None;
         }
