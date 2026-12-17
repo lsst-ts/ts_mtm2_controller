@@ -19,7 +19,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use log::{debug, error, info, warn};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use strum::IntoEnumIterator;
@@ -168,7 +167,7 @@ impl ErrorHandler {
     pub fn update_enabled_faults_mask(&mut self, enabled_faults_mask: u64) {
         self.config_control_loop.enabled_faults_mask = enabled_faults_mask;
 
-        info!(
+        log::info!(
             "Update the enabled faults mask to {:#X}.",
             enabled_faults_mask
         );
@@ -195,9 +194,9 @@ impl ErrorHandler {
         }
 
         if Self::is_fault_error_code(error_code) {
-            error!("Detected the fault: {:?}.", error_code);
+            log::error!("Detected the fault: {:?}.", error_code);
         } else {
-            warn!("Detected the warning: {:?}.", error_code);
+            log::warn!("Detected the warning: {:?}.", error_code);
         }
 
         self.summary_faults_status |= bit_value;
@@ -289,7 +288,7 @@ impl ErrorHandler {
 
             if self.is_tangent_force_error_out_limit(&telemetry.tangent_force_error) {
                 if !self.has_error(ErrorCode::FaultTangentLoadCell) {
-                    error!(
+                    log::error!(
                         "Over the tangent force error limits. Current tangent forces are: {:?}.",
                         &telemetry.forces["measured"][NUM_AXIAL_ACTUATOR..]
                     );
@@ -307,7 +306,7 @@ impl ErrorHandler {
 
         if !self.ilc["fault"].is_empty() {
             if !self.has_error(ErrorCode::FaultActuatorIlcRead) {
-                error!(
+                log::error!(
                     "The following actuator ILCs have a fault bit: {:?}.",
                     &self.ilc["fault"]
                 );
@@ -335,7 +334,7 @@ impl ErrorHandler {
                 self.add_error(ErrorCode::WarnMirrorTempSensor);
             }
 
-            debug!(
+            log::debug!(
                 "Mirror temperature is out of range: {:?}.",
                 telemetry.temperature["ring"]
             );
@@ -344,7 +343,7 @@ impl ErrorHandler {
         if self.is_temperature_out_of_range(&telemetry.temperature["intake"], true) {
             self.add_error(ErrorCode::WarnCellTemp);
 
-            debug!(
+            log::debug!(
                 "Cell intake temperature is out of range: {:?}.",
                 telemetry.temperature["intake"]
             );
@@ -352,7 +351,7 @@ impl ErrorHandler {
         if self.is_temperature_out_of_range(&telemetry.temperature["exhaust"], true) {
             self.add_error(ErrorCode::WarnCellTemp);
 
-            debug!(
+            log::debug!(
                 "Cell exhaust temperature is out of range: {:?}.",
                 telemetry.temperature["exhaust"]
             );
@@ -434,9 +433,10 @@ impl ErrorHandler {
         if is_axial {
             for (idx, encoder) in encoders[0..NUM_AXIAL_ACTUATOR].iter().enumerate() {
                 if encoder.abs() > limit_encoder_value {
-                    warn!(
+                    log::warn!(
                         "Axial encoder value out of limit: {} at index {}.",
-                        encoder, idx
+                        encoder,
+                        idx
                     );
                     return true;
                 }
@@ -444,7 +444,7 @@ impl ErrorHandler {
         } else {
             for (idx, encoder) in encoders[NUM_AXIAL_ACTUATOR..].iter().enumerate() {
                 if encoder.abs() > limit_encoder_value {
-                    warn!(
+                    log::warn!(
                         "Tangent encoder value out of limit: {} at index {}.",
                         encoder,
                         idx + NUM_AXIAL_ACTUATOR
@@ -509,13 +509,13 @@ impl ErrorHandler {
         let is_out_limit_total_weight = tangent_force_error[6].abs()
             >= tangent_force_error_threshold["tangent_link_total_weight_error"];
         if is_out_limit_total_weight {
-            error!("Tangent link total weight error out of limit.");
+            log::error!("Tangent link total weight error out of limit.");
         }
 
         let is_out_limit_theta_z = tangent_force_error[7].abs()
             >= tangent_force_error_threshold["tangent_link_theta_z_moment"];
         if is_out_limit_theta_z {
-            error!("Tangent link theta z moment error out of limit.");
+            log::error!("Tangent link theta z moment error out of limit.");
         }
 
         // Tangent link: A1, A4
@@ -524,7 +524,7 @@ impl ErrorHandler {
                 >= tangent_force_error_threshold["tangent_link_non_load_bearing_link"]
         });
         if is_out_limit_non_load {
-            error!("Tangent link non-load bearing link error out of limit.");
+            log::error!("Tangent link non-load bearing link error out of limit.");
         }
 
         // Tangent link: A2, A3, A5, A6
@@ -533,7 +533,7 @@ impl ErrorHandler {
                 >= tangent_force_error_threshold["tangent_link_load_bearing_link"]
         });
         if is_out_limit_load {
-            error!("Tangent link load bearing link error out of limit.");
+            log::error!("Tangent link load bearing link error out of limit.");
         }
 
         is_out_limit_total_weight

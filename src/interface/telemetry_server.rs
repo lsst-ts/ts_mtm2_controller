@@ -19,7 +19,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use log::info;
 use serde_json::Value;
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::time::Duration;
@@ -80,7 +79,7 @@ impl TelemetryServer {
                     .sender_from_tcp
                     .try_send(telemetry_received);
             } else {
-                info!("Invalid telemetry message: {telemetry_received}.");
+                log::info!("Invalid telemetry message: {telemetry_received}.");
             }
         }
 

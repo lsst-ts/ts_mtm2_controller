@@ -19,7 +19,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use log::{error, info, warn};
 use serde_json::{json, Value};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -148,7 +147,7 @@ impl ControlLoopProcess {
 
     /// Run the control loop.
     pub fn run(&mut self) {
-        info!("Control loop is running.");
+        log::info!("Control loop is running.");
 
         // Telemetry command name
         let telemetry_command_name = CommandSetExternalElevation.name();
@@ -173,7 +172,7 @@ impl ControlLoopProcess {
                 if telemetry.seq_id_move_actuator_steps == seq_id_move_actuator_steps {
                     self.control_loop.step(telemetry);
                 } else {
-                    warn!(
+                    log::warn!(
                         "The step sequence ID of the received ILC raw telemetry is {}, which is different from the expected sequence ID {}. The control loop will not step based on this telemetry.",
                         telemetry.seq_id_move_actuator_steps, seq_id_move_actuator_steps
                     );
@@ -226,7 +225,7 @@ impl ControlLoopProcess {
                 && (self.control_loop.get_control_mode() == ClosedLoopControlMode::Idle)
             {
                 seq_id_move_actuator_steps = 0;
-                info!(
+                log::info!(
                     "The closed-loop control mode is set to idle. The sequence ID of moving actuators is reset to 0."
                 );
             }
@@ -245,7 +244,7 @@ impl ControlLoopProcess {
                     }))
                     .is_err()
                 {
-                    error!(
+                    log::error!(
                         "Failed to send the move actuator steps command to the data acquisition with sequence ID {}.",
                         seq_id_move_actuator_steps
                     );
@@ -292,7 +291,7 @@ impl ControlLoopProcess {
             }
         }
 
-        info!("Control loop is stopped.");
+        log::info!("Control loop is stopped.");
     }
 
     /// Get the next sequence ID for the move actuator steps command.

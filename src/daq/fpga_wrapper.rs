@@ -20,7 +20,6 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 use fixed::types::{I21F11, U21F11};
-use log::{debug, error, info, warn};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufRead, BufReader};
@@ -190,7 +189,7 @@ impl FpgaWrapper {
     /// # Panics
     /// Panics with the given error message.
     fn log_error_and_panic(message: &str) {
-        error!("{}", message);
+        log::error!("{}", message);
         panic!("{}", message);
     }
 
@@ -320,7 +319,7 @@ impl FpgaWrapper {
             .get_signature(filepath)
             .expect("Should get the signature of the bitfile.");
 
-        info!("FPGA bitfile signature is: {}.", signature);
+        log::info!("FPGA bitfile signature is: {}.", signature);
 
         #[cfg(feature = "fpga")]
         {
@@ -335,7 +334,7 @@ impl FpgaWrapper {
             // Open the session to communicate with the FPGA
             match Session::open(&bitfile_absolute_path, &signature, _resource, true, false) {
                 Ok(session) => {
-                    info!("Successfully opened the FPGA session.");
+                    log::info!("Successfully opened the FPGA session.");
                     self.session = Some(session);
                 }
                 Err(error) => {
@@ -379,7 +378,7 @@ impl FpgaWrapper {
     /// cannot be read.
     fn log_serial_config(&self) -> Option<()> {
         let config = self.get_serial_config()?;
-        info!(
+        log::info!(
             "{}",
             self.format_serial_config(
                 u16::from_be_bytes([config[0], config[1]]),
@@ -409,7 +408,7 @@ impl FpgaWrapper {
                         return Some(config);
                     }
                     Err(error) => {
-                        error!("Failed to read the value of the control controlSerialConfigResource: {}",
+                        log::error!("Failed to read the value of the control controlSerialConfigResource: {}",
                             error
                         );
                         return None;
@@ -542,10 +541,10 @@ impl FpgaWrapper {
             if let Some(session) = self.session.as_ref() {
                 match session.write_array::<u8>(*_register, &_config) {
                     Ok(()) => {
-                        info!("Successfully wrote the value of the control controlSerialConfigResource.");
+                        log::info!("Successfully wrote the value of the control controlSerialConfigResource.");
                     }
                     Err(error) => {
-                        error!("Failed to write the value of the control controlSerialConfigResource: {}",
+                        log::error!("Failed to write the value of the control controlSerialConfigResource: {}",
                             error
                         );
                         return None;
@@ -592,9 +591,10 @@ impl FpgaWrapper {
         {
             if let Some(session) = self.session.as_ref() {
                 if let Err(error) = session.acknowledge_irqs(_irq_number) {
-                    error!(
+                    log::error!(
                         "Failed to acknowledge IRQ number {}: {}",
-                        _irq_number, error
+                        _irq_number,
+                        error
                     );
                     return None;
                 }
@@ -603,24 +603,27 @@ impl FpgaWrapper {
                     match context.wait_on_irqs(_irq_number, _timeout) {
                         Ok((irqs_asserted, is_timed_out)) => {
                             if irqs_asserted != _irq_number {
-                                error!("Received an IRQ, but it is not the expected IRQ number {}. Actual IRQs asserted: {}.",
+                                log::error!("Received an IRQ, but it is not the expected IRQ number {}. Actual IRQs asserted: {}.",
                                     _irq_number, irqs_asserted
                                 );
                                 return None;
                             }
 
                             if is_timed_out {
-                                error!("Timed out while waiting for IRQ number {}.", _irq_number);
+                                log::error!(
+                                    "Timed out while waiting for IRQ number {}.",
+                                    _irq_number
+                                );
                                 return None;
                             }
                         }
                         Err(error) => {
-                            error!("Failed to wait for IRQ number {}: {}", _irq_number, error);
+                            log::error!("Failed to wait for IRQ number {}: {}", _irq_number, error);
                             return None;
                         }
                     }
                 } else {
-                    error!("Failed to get the IRQ context.");
+                    log::error!("Failed to get the IRQ context.");
                     return None;
                 }
 
@@ -650,7 +653,7 @@ impl FpgaWrapper {
                         return Some(self.map_ilc_error_code(&ilc_error));
                     }
                     Err(error) => {
-                        error!(
+                        log::error!(
                             "Failed to read the value of the indicator indicatorErrorOut: {}",
                             error
                         );
@@ -683,9 +686,10 @@ impl FpgaWrapper {
             let error_code =
                 CustomFpgaModbusError::from_repr(code).unwrap_or(CustomFpgaModbusError::Unknown);
 
-            warn!(
+            log::warn!(
                 "FPGA received the code value: {} as the ILC error: {:?}.",
-                code, error_code
+                code,
+                error_code
             );
             error_code
         } else {
@@ -753,7 +757,7 @@ impl FpgaWrapper {
             if let Some(session) = self.session.as_ref() {
                 match session.reserve_irq_context() {
                     Ok(context) => {
-                        info!("Successfully reserved the IRQ context.");
+                        log::info!("Successfully reserved the IRQ context.");
                         self.irq_context = Some(context);
                     }
                     Err(error) => {
@@ -784,7 +788,7 @@ impl FpgaWrapper {
             if let Some(session) = self.session.as_ref() {
                 match session.open_read_fifo::<u64>(self.registers["fifoDaq"], _depth_daq) {
                     Ok((reader, actual_depth)) => {
-                        info!(
+                        log::info!(
                             "Successfully opened the DAQ FIFO with actual depth {}.",
                             actual_depth
                         );
@@ -802,7 +806,7 @@ impl FpgaWrapper {
                     .open_read_fifo::<u8>(self.registers["fifoInbound"], _depth_inbound_outbound)
                 {
                     Ok((reader, actual_depth)) => {
-                        info!(
+                        log::info!(
                             "Successfully opened the Inbound FIFO with actual depth {}.",
                             actual_depth
                         );
@@ -820,7 +824,7 @@ impl FpgaWrapper {
                     .open_write_fifo::<u8>(self.registers["fifoOutbound"], _depth_inbound_outbound)
                 {
                     Ok((writer, actual_depth)) => {
-                        info!(
+                        log::info!(
                             "Successfully opened the Outbound FIFO with actual depth {}.",
                             actual_depth
                         );
@@ -940,9 +944,10 @@ impl FpgaWrapper {
             match session.read::<T>(*register) {
                 Ok(value) => return Some(value),
                 Err(error) => {
-                    error!(
+                    log::error!(
                         "Failed to read the value of the control {}: {}",
-                        name, error
+                        name,
+                        error
                     );
                     return None;
                 }
@@ -1083,9 +1088,10 @@ impl FpgaWrapper {
             match session.write::<T>(*register, value) {
                 Ok(_) => return Some(()),
                 Err(error) => {
-                    error!(
+                    log::error!(
                         "Failed to write the value of the control {}: {}",
-                        name, error
+                        name,
+                        error
                     );
                     return None;
                 }
@@ -1157,9 +1163,10 @@ impl FpgaWrapper {
                 Some(())
             }
             None => {
-                error!(
+                log::error!(
                     "Failed to switch the digital output {:?} to be {:?}",
-                    digital_output, status
+                    digital_output,
+                    status
                 );
 
                 None
@@ -1206,7 +1213,7 @@ impl FpgaWrapper {
                     }
                 }
                 None => {
-                    error!("Failed to read the remaining elements in the DAQ FIFO.");
+                    log::error!("Failed to read the remaining elements in the DAQ FIFO.");
 
                     break;
                 }
@@ -1263,7 +1270,7 @@ impl FpgaWrapper {
         match reader.read(&mut buffer, timeout) {
             Ok(elements_remaining) => Some((buffer, elements_remaining)),
             Err(error) => {
-                error!("Failed to read from the {} FIFO: {}", fifo_name, error);
+                log::error!("Failed to read from the {} FIFO: {}", fifo_name, error);
                 None
             }
         }
@@ -1443,7 +1450,7 @@ impl FpgaWrapper {
         let number = self.read_fifo_elements_inbound(0, 0)?.1;
         let response = self.read_fifo_elements_inbound(number, timeout)?.0;
         let received_function_code = self.read_control_value_u8("indicatorReceivedFunctionCode")?;
-        debug!(
+        log::debug!(
             "Read {} bytes from the ILC. The received function code is: {}. The response is: {:?}.",
             response.len(),
             received_function_code,
@@ -1466,7 +1473,7 @@ impl FpgaWrapper {
                 // This error code: CustomFpgaModbusError::AddressNotMatched is
                 // defined in "MB FPGA Serial Receive Mark II.vi" in the
                 // ts_mtm2_cell instead of the FPGA code.
-                warn!(
+                log::warn!(
                     "Received address {} does not match expected address {} for port {} with error {:?}.",
                     received_address, expected_address, port, CustomFpgaModbusError::AddressNotMatched
                 );
@@ -1505,7 +1512,7 @@ impl FpgaWrapper {
     ) -> Option<Vec<u8>> {
         let address = frame_request[0];
         if address == 0 {
-            error!(
+            log::error!(
                 "The first byte of the frame request must be the 1-based ILC address, but got 0."
             );
             return None;
@@ -1536,7 +1543,7 @@ impl FpgaWrapper {
         {
             if let Some(writer) = self.fifo_outbound.as_ref() {
                 if let Err(error) = writer.write(_frame, _timeout) {
-                    error!("Failed to write to the Outbound FIFO: {}", error);
+                    log::error!("Failed to write to the Outbound FIFO: {}", error);
                     return None;
                 }
 
@@ -1704,13 +1711,13 @@ impl Drop for FpgaWrapper {
                 self.fifo_outbound = None;
             }
 
-            info!("Closed the FIFOs.");
+            log::info!("Closed the FIFOs.");
 
             if self.irq_context.is_some() {
                 self.irq_context = None;
             }
 
-            info!("Closed the IRQ context.");
+            log::info!("Closed the IRQ context.");
         }
     }
 }

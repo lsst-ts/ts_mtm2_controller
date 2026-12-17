@@ -1,5 +1,9 @@
 # Version History
 
+## 0.5.13
+
+- Modified the way to use the log level, such as using the `log::info!()` instead of `info!()`.
+
 ## 0.5.12
 
 - Removed the leading underscore in private fields of struct.

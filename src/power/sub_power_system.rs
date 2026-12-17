@@ -19,8 +19,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use log::{error, info, warn};
-
 use crate::enums::{DigitalInput, DigitalOutput, DigitalOutputStatus, PowerSystemState, PowerType};
 use ts_control_utils::enums::BitEnum;
 
@@ -184,9 +182,10 @@ impl SubPowerSystem {
     fn update_and_log_state(&mut self, state: PowerSystemState) {
         self.state = state;
 
-        info!(
+        log::info!(
             "The new power state is {:?} in the {:?} power system.",
-            self.state, self.power_type
+            self.state,
+            self.power_type
         );
     }
 
@@ -285,7 +284,7 @@ impl SubPowerSystem {
                     if voltage >= self.breaker_operating_voltage {
                         // Check the interlock status.
                         if (self.power_type == PowerType::Motor) && is_interlock_active {
-                            error!(
+                            log::error!(
                                 "Powering on failed: interlock is active for power system ({:?}) in power system state: {:?}.",
                                 self.power_type,
                                 PowerSystemState::PoweringOn
@@ -308,7 +307,7 @@ impl SubPowerSystem {
                             );
                         }
                     } else {
-                        error!(
+                        log::error!(
                             "Powering on failed: voltage < operating voltage for power system ({:?}) in power system state: {:?}.",
                             self.power_type,
                             PowerSystemState::PoweringOn
@@ -333,7 +332,7 @@ impl SubPowerSystem {
                 if (self.count_voltage == 0) && (self.count_breaker == 0) {
                     let has_error = voltage >= self.output_voltage_off_level;
                     if has_error {
-                        error!(
+                        log::error!(
                             "Powering off failed: has the relay open fault for power system ({:?}) in power system state: {:?}. Current voltage: {:?} V.",
                             self.power_type,
                             PowerSystemState::PoweringOff,
@@ -351,7 +350,7 @@ impl SubPowerSystem {
                 // Power off the system if the voltage is below the operating
                 // voltage.
                 if voltage < self.breaker_operating_voltage {
-                    error!(
+                    log::error!(
                         "Resetting breakers failed: voltage < operating voltage for power system ({:?}) in power system state: {:?}.",
                         self.power_type,
                         PowerSystemState::ResettingBreakers
@@ -390,7 +389,7 @@ impl SubPowerSystem {
 
                     // Check the interlock status.
                     if (self.power_type == PowerType::Motor) && is_interlock_active {
-                        error!(
+                        log::error!(
                             "Resetting breakers: interlock is active for power system ({:?}) in power system state: {:?}.",
                             self.power_type,
                             PowerSystemState::ResettingBreakers
@@ -405,7 +404,7 @@ impl SubPowerSystem {
                     self.update_and_log_state(PowerSystemState::PoweredOn);
 
                     if !self.are_breakers_enabled(digital_input) {
-                        warn!(
+                        log::warn!(
                             "Resetting breakers failed for power system ({:?}) in power system state: {:?}.",
                             self.power_type,
                             PowerSystemState::ResettingBreakers

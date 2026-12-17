@@ -19,7 +19,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use log::{error, info};
 use serde_json::{json, Value};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -144,7 +143,7 @@ impl PowerSystemProcess {
 
     /// Run the power system.
     pub fn run(&mut self) {
-        info!("Power system is running.");
+        log::info!("Power system is running.");
 
         let loop_time = self.power_system.config.loop_time;
         let maximum_counter_telemetry = self.power_system.config.maximum_counter_telemetry;
@@ -219,7 +218,7 @@ impl PowerSystemProcess {
                         .update_data_acquisition_mode_when_power_off(&message)
                         .is_none()
                     {
-                        error!(
+                        log::error!(
                             "Failed to update the data acquisition mode when power is turned off."
                         );
                     }
@@ -297,7 +296,7 @@ impl PowerSystemProcess {
             }
         }
 
-        info!("Power system is stopped.");
+        log::info!("Power system is stopped.");
     }
 
     /// Update the data acquisition mode when the power is turned off.

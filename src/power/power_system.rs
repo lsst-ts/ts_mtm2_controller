@@ -21,7 +21,6 @@
 
 use std::collections::HashMap;
 
-use log::error;
 use serde_json::Value;
 use strum::IntoEnumIterator;
 use ts_control_utils::enums::BitEnum;
@@ -183,7 +182,7 @@ impl PowerSystem {
     ) -> Option<PowerSystemState> {
         // Fail the command if there is the power supply fault.
         if self.has_fault_power_supply {
-            error!(
+            log::error!(
                 "Cannot power on the {:?} power system if there is the power supply error.",
                 power_type
             );
@@ -194,7 +193,7 @@ impl PowerSystem {
         // If there is the ongoing power command, reject the new power
         // command.
         if self.command_status[&power_type].is_some() {
-            error!(
+            log::error!(
                 "Cannot power on the {:?} power system if there is the ongoing power command.",
                 power_type
             );
@@ -227,7 +226,7 @@ impl PowerSystem {
             actions = sub_power_system.power_on();
             state = sub_power_system.state;
         } else {
-            error!("Invalid power type: {:?}.", power_type);
+            log::error!("Invalid power type: {:?}.", power_type);
 
             return None;
         }
@@ -279,7 +278,7 @@ impl PowerSystem {
         // command.
         if let Some(command_status) = &self.command_status[&power_type] {
             if !command_status.is_power_on {
-                error!(
+                log::error!(
                     "Cannot power off the {:?} power system if there is the ongoing power-off command.",
                     power_type
                 );
@@ -314,7 +313,7 @@ impl PowerSystem {
             actions = sub_power_system.power_off();
             state = sub_power_system.state;
         } else {
-            error!("Invalid power type: {:?}.", power_type);
+            log::error!("Invalid power type: {:?}.", power_type);
 
             return None;
         }
@@ -365,7 +364,7 @@ impl PowerSystem {
         // If there is the ongoing power command, reject the new power
         // command.
         if self.command_status[&power_type].is_some() {
-            error!(
+            log::error!(
                 "Cannot reset breakers for {:?} power system if there is the ongoing power command.",
                 power_type
             );
@@ -375,7 +374,7 @@ impl PowerSystem {
 
         // Only reset the breakers when the power is on
         if !self.is_powered_on(power_type) {
-            error!(
+            log::error!(
                 "Cannot reset breakers for {:?} power system if the state is not powered on.",
                 power_type
             );
@@ -399,7 +398,7 @@ impl PowerSystem {
             actions = sub_power_system.reset_breakers(DigitalOutputStatus::BinaryLowLevel);
             state = sub_power_system.state;
         } else {
-            error!("Invalid power type: {:?}.", power_type);
+            log::error!("Invalid power type: {:?}.", power_type);
 
             return None;
         }

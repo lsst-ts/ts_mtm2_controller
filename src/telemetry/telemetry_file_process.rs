@@ -24,7 +24,6 @@ use file_rotate::{
     suffix::{AppendTimestamp, FileLimit},
     ContentLimit, FileRotate,
 };
-use log::info;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 use std::sync::{
@@ -104,7 +103,7 @@ impl TelemetryFileProcess {
 
     /// Run the telemetry file process.
     pub fn run(&mut self) {
-        info!("Telemetry file process is running.");
+        log::info!("Telemetry file process is running.");
 
         let time_start = Instant::now();
         while !self.stop.load(Ordering::Relaxed) {
@@ -123,7 +122,7 @@ impl TelemetryFileProcess {
 
         let _ = self.writer.flush();
 
-        info!("Telemetry file process is stopped.");
+        log::info!("Telemetry file process is stopped.");
     }
 }
 

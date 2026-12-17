@@ -19,7 +19,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use log::error;
 use serde_json::Value;
 
 use crate::command::command_schema::Command;
@@ -112,7 +111,7 @@ impl Command for CommandApplyForces {
         match control.apply_force(&force) {
             Ok(_) => Some(()),
             Err(err) => {
-                error!("Failed to apply force: {err}");
+                log::error!("Failed to apply force: {err}");
 
                 None
             }
@@ -190,7 +189,7 @@ impl Command for CommandPositionMirror {
         ) {
             Ok(_) => Some(()),
             Err(err) => {
-                error!("Failed to position the mirror: {err}");
+                log::error!("Failed to position the mirror: {err}");
 
                 None
             }
@@ -280,7 +279,7 @@ impl Command for CommandMoveActuators {
         match control.move_actuators(command_actuator, &actuators, displacement, unit) {
             Ok(_) => Some(()),
             Err(err) => {
-                error!("Failed to move actuators: {err}");
+                log::error!("Failed to move actuators: {err}");
 
                 None
             }
@@ -309,7 +308,7 @@ impl Command for CommandSetConfig {
         match control.update_config(new_config) {
             Ok(_) => Some(()),
             Err(err) => {
-                error!("Failed to set config: {err}");
+                log::error!("Failed to set config: {err}");
 
                 None
             }
@@ -333,7 +332,7 @@ impl Command for CommandSetExternalElevation {
         _controller: Option<&mut Controller>,
     ) -> Option<()> {
         if message["compName"].as_str()?.to_lowercase() != "mtmount" {
-            error!("The lowercase of compName is not mtmount.");
+            log::error!("The lowercase of compName is not mtmount.");
 
             return None;
         }

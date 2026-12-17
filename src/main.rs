@@ -24,7 +24,7 @@ use flexi_logger::{
     Age, Cleanup, Criterion, DeferredNow, Duplicate, FileSpec, Logger, LoggerHandle, Naming,
     WriteMode,
 };
-use log::{error, info, logger, Record};
+use log::{logger, Record};
 use std::io::Write;
 use std::panic::set_hook;
 use std::path::Path;
@@ -79,12 +79,12 @@ fn main() {
     );
 
     if let Ok(level_filter) = logger_handle.current_max_level() {
-        info!("Log level: {}.", level_filter);
+        log::info!("Log level: {}.", level_filter);
     }
 
     // Capture panics and log them before exiting
     set_hook(Box::new(|panic_info| {
-        error!("Application panicked: {}", panic_info);
+        log::error!("Application panicked: {}", panic_info);
 
         logger().flush();
 
