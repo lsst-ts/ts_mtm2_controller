@@ -203,7 +203,6 @@ mod tests {
     use super::*;
 
     use approx::assert_relative_eq;
-    use std::f64::EPSILON;
 
     use crate::mock::mock_constants::{PLANT_CURRENT_COMMUNICATION, PLANT_VOLTAGE};
 
@@ -290,7 +289,7 @@ mod tests {
         assert_relative_eq!(
             power_system.calculate_voltage(),
             power_system.max_voltage / (power_system.max_count_power_on as f64),
-            epsilon = EPSILON
+            epsilon = f64::EPSILON
         );
         assert_eq!(power_system.count_voltage, 2);
 
@@ -314,7 +313,7 @@ mod tests {
             power_system.calculate_voltage(),
             power_system.max_voltage
                 - (power_system.max_voltage / (power_system.max_count_power_off as f64)),
-            epsilon = EPSILON
+            epsilon = f64::EPSILON
         );
         assert_eq!(
             power_system.count_voltage,
@@ -366,7 +365,7 @@ mod tests {
         assert_relative_eq!(
             power_system.calculate_current(),
             power_system.max_current / (power_system.max_count_breaker_on as f64),
-            epsilon = EPSILON
+            epsilon = f64::EPSILON
         );
         assert_eq!(power_system.count_current, 2);
 
@@ -393,7 +392,7 @@ mod tests {
             power_system.calculate_current(),
             power_system.max_current
                 - (power_system.max_current / (power_system.max_count_breaker_off as f64)),
-            epsilon = EPSILON
+            epsilon = f64::EPSILON
         );
         assert_eq!(
             power_system.count_current,

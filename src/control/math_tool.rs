@@ -198,17 +198,16 @@ fn get_active_actuators(
     let option_one = vec![72, 74, 76];
     let option_two = vec![73, 75, 77];
 
-    let active_actuators_tangent: Vec<usize>;
-    if hardpoints_tangent == option_one {
-        active_actuators_tangent = option_two;
+    let active_actuators_tangent = if hardpoints_tangent == option_one {
+        option_two
     } else if hardpoints_tangent == option_two {
-        active_actuators_tangent = option_one;
+        option_one
     } else {
         panic!(
             "Tangential hardpoints can only be {:?} or {:?}.",
             option_one, option_two
         );
-    }
+    };
 
     (active_actuators_axial, active_actuators_tangent)
 }
