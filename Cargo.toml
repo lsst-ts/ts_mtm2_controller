@@ -1,6 +1,6 @@
 [package]
 name = "run_m2"
-version = "0.5.13"
+version = "0.5.14"
 edition = "2021"
 build = "build.rs"
 
@@ -33,7 +33,6 @@ signal-hook = "0.4.4"
 strum = "0.28.0"
 strum_macros = "0.28.0"
 tempfile = "3.27.0"
-time = "0.3.47"
 crc = "3.4.0"
 fixed = "1.31.0"
 flexi_logger = { version = "0.31.9", features = ["async", "specfile"] }

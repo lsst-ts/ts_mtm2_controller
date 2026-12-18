@@ -1303,48 +1303,47 @@ mod tests {
     }
 
     fn wait_for_command_result_and_reset(model: &mut Model) {
-        for _idx in 0..MAX_TIME_WAIT_FOR_COMMAND_RESULT {
-            let _ = model.step();
-            if model
+        step_until(model, |internal_model| {
+            internal_model
                 .controller
                 .last_effective_telemetry
                 .command_result
                 .is_some()
-            {
-                model.controller.last_effective_telemetry.command_result = None;
+        });
+        model.controller.last_effective_telemetry.command_result = None;
+    }
+
+    fn step_until(model: &mut Model, condition: impl Fn(&Model) -> bool) {
+        for _ in 0..MAX_TIME_WAIT_FOR_COMMAND_RESULT {
+            let _ = model.step();
+            if condition(model) {
                 break;
             }
+        }
+    }
+
+    fn step_few_times(model: &mut Model, steps: usize) {
+        for _ in 0..steps {
+            let _ = model.step();
         }
     }
 
     fn wait_for_data_acquisition_mode(model: &mut Model, expected_mode: DataAcquisitionMode) {
-        for _idx in 0..MAX_TIME_WAIT_FOR_COMMAND_RESULT {
-            let _ = model.step();
-            if model.controller.status.mode_data_acquisition == expected_mode {
-                break;
-            }
-        }
+        step_until(model, |internal_model| {
+            internal_model.controller.status.mode_data_acquisition == expected_mode
+        })
     }
 
     fn run_until_powers_off(model: &mut Model) {
-        loop {
-            let controller = &model.controller;
+        let is_powered_off = |internal_model: &Model, power_type: PowerType| {
+            let power_system = &internal_model.controller.status.power_system[&power_type];
+            (!power_system.is_power_on()) && (power_system.state == PowerSystemState::PoweredOff)
+        };
 
-            let is_power_off_communication =
-                (!controller.status.power_system[&PowerType::Communication].is_power_on())
-                    && (controller.status.power_system[&PowerType::Communication].state
-                        == PowerSystemState::PoweredOff);
-            let is_power_off_motor = (!controller.status.power_system[&PowerType::Motor]
-                .is_power_on())
-                && (controller.status.power_system[&PowerType::Motor].state
-                    == PowerSystemState::PoweredOff);
-
-            if is_power_off_communication && is_power_off_motor {
-                break;
-            }
-
-            let _ = model.step();
-        }
+        step_until(model, |internal_model| {
+            is_powered_off(internal_model, PowerType::Communication)
+                && is_powered_off(internal_model, PowerType::Motor)
+        });
     }
 
     #[test]
@@ -1757,7 +1756,9 @@ mod tests {
             SLEEP_TIME,
         );
 
-        wait_for_command_result_and_reset(&mut model);
+        step_until(&mut model, |internal_model| {
+            internal_model.controller.status.mode_control_loop == ClosedLoopControlMode::ClosedLoop
+        });
 
         assert_eq!(
             model.controller.status.mode_control_loop,
@@ -1794,7 +1795,9 @@ mod tests {
             SLEEP_TIME,
         );
 
-        wait_for_command_result_and_reset(&mut model);
+        step_until(&mut model, |internal_model| {
+            internal_model.controller.status.mode_control_loop == ClosedLoopControlMode::OpenLoop
+        });
 
         assert_eq!(
             model.controller.status.mode_control_loop,
@@ -1989,7 +1992,7 @@ mod tests {
             "{\"id\":\"ack\",\"sequence_id\":1}\r\n",
         );
 
-        wait_for_command_result_and_reset(&mut model);
+        step_few_times(&mut model, 5);
 
         client_read_and_assert(
             &mut client_command_gui,
@@ -2021,7 +2024,8 @@ mod tests {
             "{\"id\":\"ack\",\"sequence_id\":2}\r\n",
         );
 
-        wait_for_command_result_and_reset(&mut model);
+        // The rejected command is replied directly by the model.
+        step_few_times(&mut model, 5);
 
         client_read_and_assert(
             &mut client_command_csc,
@@ -2040,7 +2044,10 @@ mod tests {
             "{\"id\":\"ack\",\"sequence_id\":2}\r\n",
         );
 
-        wait_for_command_result_and_reset(&mut model);
+        // The controller's command is executed by the model directly.
+        step_until(&mut model, |internal_model| {
+            internal_model.controller.commander == Commander::CSC
+        });
 
         client_read_and_assert(
             &mut client_command_gui,

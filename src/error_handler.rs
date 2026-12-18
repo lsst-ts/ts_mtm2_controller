@@ -308,7 +308,7 @@ impl ErrorHandler {
             if !self.has_error(ErrorCode::FaultActuatorIlcRead) {
                 log::error!(
                     "The following actuator ILCs have a fault bit: {:?}.",
-                    &self.ilc["fault"]
+                    self.ilc["fault"]
                 );
             }
 

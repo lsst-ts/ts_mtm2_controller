@@ -429,8 +429,8 @@ impl MockPlant {
     /// The payload of the response frame from the mock ILC.
     pub fn request_ilc(&mut self, frame_request: &[u8]) -> Vec<u8> {
         if frame_request[1] == CODE_STEP_MOTOR_BROADCAST {
-            for idx in 0..NUM_ACTUATOR {
-                self.ilcs[idx].request(frame_request);
+            for ilc in self.ilcs.iter_mut().take(NUM_ACTUATOR) {
+                ilc.request(frame_request);
             }
 
             // Apply the steps. Convert the u8 to i8 first to get the negative
