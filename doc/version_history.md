@@ -1,5 +1,13 @@
 # Version History
 
+## 0.5.14
+
+- Updated the dependencies.
+- Fixed the warnings from the latest `rust` and `clippy` version 1.100.1.
+- Fixed the `math_tool.rs` for the latest `kiddo` version.
+- Improved the tests.
+- Improved the documents.
+
 ## 0.5.13
 
 - Modified the way to use the log level, such as using the `log::info!()` instead of `info!()`.
