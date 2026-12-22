@@ -19,7 +19,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-use kiddo::{KdTree, SquaredEuclidean};
+use kiddo::{ImmutableKdTree, SquaredEuclidean};
 use nalgebra::{vector, DMatrix, Rotation3, SMatrix, SVector};
 
 use crate::constants::{
@@ -198,17 +198,16 @@ fn get_active_actuators(
     let option_one = vec![72, 74, 76];
     let option_two = vec![73, 75, 77];
 
-    let active_actuators_tangent: Vec<usize>;
-    if hardpoints_tangent == option_one {
-        active_actuators_tangent = option_two;
+    let active_actuators_tangent = if hardpoints_tangent == option_one {
+        option_two
     } else if hardpoints_tangent == option_two {
-        active_actuators_tangent = option_one;
+        option_one
     } else {
         panic!(
             "Tangential hardpoints can only be {:?} or {:?}.",
             option_one, option_two
         );
-    }
+    };
 
     (active_actuators_axial, active_actuators_tangent)
 }
@@ -356,7 +355,8 @@ pub fn check_hardpoints(
     // Axial hardpoints
 
     // Check the hardpoints by comparing with the expectation
-    if hardpoints_axial != select_axial_hardpoints(loc_act_axial, hardpoints_axial[0]) {
+    let hardpoints_expected = select_axial_hardpoints(loc_act_axial, hardpoints_axial[0])?;
+    if hardpoints_axial != hardpoints_expected {
         return Err("Bad selection of axial hardpoints.");
     }
 
@@ -383,12 +383,13 @@ pub fn check_hardpoints(
 /// * `specific_axial_hardpoint` - Specific axial hardpoint.
 ///
 /// # Returns
-/// Selected 3 axial hardpoints that contains the specific axial hardpoint. The
-/// order is from low to high.
+/// Ok with the selected 3 axial hardpoints that contains the specific axial
+/// hardpoint. The order is from low to high. Err with the reason as a static
+/// string if the selection fails.
 fn select_axial_hardpoints(
     loc_act_axial: &[Vec<f64>],
     specific_axial_hardpoint: usize,
-) -> Vec<usize> {
+) -> Result<Vec<usize>, &'static str> {
     // Get the polar coordinate of specific hardpoint
     let x = loc_act_axial[specific_axial_hardpoint][0];
     let y = loc_act_axial[specific_axial_hardpoint][1];
@@ -401,16 +402,20 @@ fn select_axial_hardpoints(
     let theta_two = theta + 240.0_f64.to_radians();
 
     // Get the closest actuator index
-    let mut tree: KdTree<f64, 2> = KdTree::new();
-    for (idx, loc) in loc_act_axial.iter().enumerate() {
-        tree.add(&[loc[0], loc[1]], idx as u64);
-    }
+    // The item stored for each point is its index in the slice.
+    let points: Vec<[f64; 2]> = loc_act_axial.iter().map(|loc| [loc[0], loc[1]]).collect();
+    let tree = ImmutableKdTree::new_from_slice(&points)
+        .map_err(|_| "Failed to build the k-d tree of the axial actuators.")?;
 
     let nearest_one = tree
-        .nearest_one::<SquaredEuclidean>(&[radius * theta_one.cos(), radius * theta_one.sin()])
+        .query(&[radius * theta_one.cos(), radius * theta_one.sin()])
+        .nearest_one::<SquaredEuclidean<f64>>()
+        .execute()
         .item;
     let nearest_two = tree
-        .nearest_one::<SquaredEuclidean>(&[radius * theta_two.cos(), radius * theta_two.sin()])
+        .query(&[radius * theta_two.cos(), radius * theta_two.sin()])
+        .nearest_one::<SquaredEuclidean<f64>>()
+        .execute()
         .item;
 
     let mut hardpoints = vec![
@@ -420,7 +425,7 @@ fn select_axial_hardpoints(
     ];
     hardpoints.sort();
 
-    hardpoints
+    Ok(hardpoints)
 }
 
 /// Calculate the actuator displacements based on the rigid body position.
@@ -873,10 +878,22 @@ mod tests {
     fn test_select_axial_hardpoints() {
         let loc_act_axial = read_file_cell_geom(Path::new("config/cell_geom.yaml")).0;
 
-        assert_eq!(select_axial_hardpoints(&loc_act_axial, 4), vec![4, 14, 24]);
-        assert_eq!(select_axial_hardpoints(&loc_act_axial, 15), vec![5, 15, 25]);
-        assert_eq!(select_axial_hardpoints(&loc_act_axial, 26), vec![6, 16, 26]);
-        assert_eq!(select_axial_hardpoints(&loc_act_axial, 0), vec![0, 10, 20]);
+        assert_eq!(
+            select_axial_hardpoints(&loc_act_axial, 4).unwrap(),
+            vec![4, 14, 24]
+        );
+        assert_eq!(
+            select_axial_hardpoints(&loc_act_axial, 15).unwrap(),
+            vec![5, 15, 25]
+        );
+        assert_eq!(
+            select_axial_hardpoints(&loc_act_axial, 26).unwrap(),
+            vec![6, 16, 26]
+        );
+        assert_eq!(
+            select_axial_hardpoints(&loc_act_axial, 0).unwrap(),
+            vec![0, 10, 20]
+        );
     }
 
     #[test]

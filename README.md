@@ -126,6 +126,14 @@ To start the `startup.rtexe`, do:
 /etc/init.d/nilvrt start
 ```
 
+Because the FPGA hybrid mode is used instead of the pure mode, sometimes, you might find the cRIO does not let you allocate the FPGA session or kills the application silently (rare but it did happen before).
+When this happens, you can try the followings:
+
+1. Wait for sometime before running the application to allocate the FPGA session because the OS needs sometime to release the resource first.
+2. Start/stop the LabVIEW application by `nilvrt` to reload the FPGA bitfile again.
+3. Use the `cargo` to run the application in the develop mode to test to allocate the FPGA session (note you need to do the `ulimit -s unlimited` first if you do not do it yet).
+4. Reboot the cRIO (note this might not always be helpful because the FPGA session allocation is in the FPGA side instead of the target side).
+
 ## Deployment
 
 The details can follow [deployment](doc/deployment.md).
@@ -268,6 +276,28 @@ The data acquisition process is designed to support the realtime thread because:
 1. It needs to send a 10 Hz signal to the safety module reliably when the mirror control system is under the closed-loop control.
 If the safety module does not receive this signal, it will trigger the global interlock system (GIS) signal to stop the telescope motion.
 2. It needs to send the current power status (voltage and current) to the power system process reliably to check the health of the power system, especially when powering on/off the system.
+
+To check the realtime performance, you can change the log level of `data_acquisition_process` to be `debug` in the [logspecification.toml](config/logspecification.toml):
+
+```toml
+'run_m2::daq::data_acquisition_process' = 'debug'
+```
+
+After this, you should see the following log messages:
+
+```text
+2026/12/10 20:43:59.023 [DEBUG] (run_m2::daq::data_acquisition_process) Data acquisition process loop time when not idle: 35 ms.
+2026/12/10 20:44:00.030 [DEBUG] (run_m2::daq::data_acquisition_process) Data acquisition process loop time when not idle: 35 ms.
+2026/12/10 20:44:01.037 [DEBUG] (run_m2::daq::data_acquisition_process) Data acquisition process loop time when not idle: 35 ms.
+2026/12/10 20:44:02.044 [DEBUG] (run_m2::daq::data_acquisition_process) Data acquisition process loop time when not idle: 35 ms.
+```
+
+You can see the loop time is 35 ms and there is still 15 ms buffer to reach the assigned 50 ms loop time (20 Hz).
+This means we should have the enough buffer for the jitters.
+Since this debug message is recorded every second, you can see the time difference between each logging is precisely to be 1.007 second (depends on the cRIO model), which means the realtime thread is functioning well.
+
+You can change the log level for each module in the runtime.
+There is no need to restart the application to pick up the new log level.
 
 Notes:
 
